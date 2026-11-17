@@ -1,0 +1,542 @@
+//! Settings: what the user chose, saved as JSON in the app's data folder.
+//!
+//! API keys live in the same file. On macOS/Linux the file is made readable
+//! only by the current user (chmod 600). Moving keys into the OS keychain is
+//! a good follow-up once the app works end to end.
+
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+// ---------------------------------------------------------------------------
+// Paths
+// ---------------------------------------------------------------------------
+
+/// `~/Library/Application Support/Utter` on macOS, `%APPDATA%\Utter` on Windows.
+pub fn data_dir() -> PathBuf {
+    let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let dir = base.join("Utter");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+pub fn models_dir() -> PathBuf {
+    let dir = data_dir().join("models");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+pub fn meetings_dir() -> PathBuf {
+    let dir = data_dir().join("meetings");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+fn settings_path() -> PathBuf {
+    data_dir().join("settings.json")
+}
+
+// ---------------------------------------------------------------------------
+// Choices
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HotkeyMode {
+    /// Hold the shortcut while you talk, release to finish.
+    Hold,
+    /// Press once to start, press again to finish.
+    Toggle,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OutputMode {
+    /// Put text on the clipboard and press Cmd/Ctrl+V for you. Fastest.
+    Paste,
+    /// Type the text key by key. Slower, but never touches your clipboard.
+    Type,
+    /// Only copy it. You paste it yourself.
+    CopyOnly,
+}
+
+/// Where speech becomes text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SttProvider {
+    /// whisper.cpp on this computer, with models downloaded from Hugging Face.
+    Local,
+    /// Any server with an OpenAI-style `/audio/transcriptions` endpoint.
+    OpenAi,
+    Groq,
+    /// Audio-capable chat models on OpenRouter (Gemini, GPT-4o audio, ...).
+    OpenRouter,
+    /// Hugging Face Inference Providers (any speech-recognition model id).
+    HuggingFace,
+    /// Your own OpenAI-compatible server (e.g. a self-hosted faster-whisper).
+    Custom,
+}
+
+impl SttProvider {
+    pub const ALL: [SttProvider; 6] = [
+        SttProvider::Local,
+        SttProvider::OpenAi,
+        SttProvider::Groq,
+        SttProvider::OpenRouter,
+        SttProvider::HuggingFace,
+        SttProvider::Custom,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SttProvider::Local => "On-device Whisper",
+            SttProvider::OpenAi => "OpenAI",
+            SttProvider::Groq => "Groq",
+            SttProvider::OpenRouter => "OpenRouter",
+            SttProvider::HuggingFace => "Hugging Face",
+            SttProvider::Custom => "Custom server",
+        }
+    }
+
+    pub fn blurb(self) -> &'static str {
+        match self {
+            SttProvider::Local => "Private and free. Runs on your computer, works offline.",
+            SttProvider::OpenAi => "gpt-4o-transcribe and Whisper. Bring your OpenAI key.",
+            SttProvider::Groq => "Whisper large-v3 at very high speed. Generous free tier.",
+            SttProvider::OpenRouter => "One key, many audio-capable models (Gemini, GPT-4o).",
+            SttProvider::HuggingFace => "Any speech model hosted on Hugging Face.",
+            SttProvider::Custom => "Point at any OpenAI-compatible transcription server.",
+        }
+    }
+
+    pub fn default_model(self) -> &'static str {
+        match self {
+            SttProvider::Local => "ggml-base.en.bin",
+            SttProvider::OpenAi => "gpt-4o-mini-transcribe",
+            SttProvider::Groq => "whisper-large-v3-turbo",
+            SttProvider::OpenRouter => "google/gemini-2.5-flash",
+            SttProvider::HuggingFace => "openai/whisper-large-v3-turbo",
+            SttProvider::Custom => "whisper-1",
+        }
+    }
+}
+
+/// Which AI writes the polished text and the meeting notes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LlmProvider {
+    OpenRouter,
+    OpenAi,
+    Groq,
+    /// Local models via Ollama: free and private.
+    Ollama,
+    Custom,
+}
+
+impl LlmProvider {
+    pub const ALL: [LlmProvider; 5] = [
+        LlmProvider::OpenRouter,
+        LlmProvider::OpenAi,
+        LlmProvider::Groq,
+        LlmProvider::Ollama,
+        LlmProvider::Custom,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            LlmProvider::OpenRouter => "OpenRouter",
+            LlmProvider::OpenAi => "OpenAI",
+            LlmProvider::Groq => "Groq",
+            LlmProvider::Ollama => "Ollama (local)",
+            LlmProvider::Custom => "Custom server",
+        }
+    }
+
+    pub fn default_base_url(self) -> &'static str {
+        match self {
+            LlmProvider::OpenRouter => "https://openrouter.ai/api/v1",
+            LlmProvider::OpenAi => "https://api.openai.com/v1",
+            LlmProvider::Groq => "https://api.groq.com/openai/v1",
+            LlmProvider::Ollama => "http://localhost:11434/v1",
+            LlmProvider::Custom => "http://localhost:8000/v1",
+        }
+    }
+
+    pub fn default_model(self) -> &'static str {
+        match self {
+            LlmProvider::OpenRouter => "google/gemini-2.5-flash",
+            LlmProvider::OpenAi => "gpt-4o-mini",
+            LlmProvider::Groq => "llama-3.3-70b-versatile",
+            LlmProvider::Ollama => "llama3.2",
+            LlmProvider::Custom => "default",
+        }
+    }
+}
+
+/// How dictated text gets rewritten (only when AI polish is on).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WritingStyle {
+    /// Exactly what you said. No AI involved.
+    Verbatim,
+    /// Removes filler words, fixes punctuation. Keeps your voice.
+    Clean,
+    /// Clear, professional prose.
+    Formal,
+    /// Turned into a friendly, concise email body.
+    Email,
+    /// Rewritten as a clear, well-structured prompt for an AI model.
+    Prompt,
+    /// A conventional git commit message.
+    Commit,
+    /// Tidy bullet points.
+    Bullets,
+}
+
+impl WritingStyle {
+    pub const ALL: [WritingStyle; 7] = [
+        WritingStyle::Verbatim,
+        WritingStyle::Clean,
+        WritingStyle::Formal,
+        WritingStyle::Email,
+        WritingStyle::Prompt,
+        WritingStyle::Commit,
+        WritingStyle::Bullets,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            WritingStyle::Verbatim => "Verbatim",
+            WritingStyle::Clean => "Clean",
+            WritingStyle::Formal => "Formal",
+            WritingStyle::Email => "Email",
+            WritingStyle::Prompt => "AI prompt",
+            WritingStyle::Commit => "Commit msg",
+            WritingStyle::Bullets => "Bullets",
+        }
+    }
+
+    pub fn hint(self) -> &'static str {
+        match self {
+            WritingStyle::Verbatim => "Exactly what you said, nothing added.",
+            WritingStyle::Clean => "Drops the ums, fixes punctuation, keeps your voice.",
+            WritingStyle::Formal => "Clear, professional wording.",
+            WritingStyle::Email => "A ready-to-send email body.",
+            WritingStyle::Prompt => "A crisp, structured prompt for ChatGPT, Claude & co.",
+            WritingStyle::Commit => "A conventional git commit message.",
+            WritingStyle::Bullets => "Tidy bullet points.",
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The settings file
+// ---------------------------------------------------------------------------
+
+/// "When I'm in Slack, use the Clean style" — matched against the app's name.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AppRule {
+    /// Case-insensitive; matches if the app name contains it ("slack", "mail").
+    pub app: String,
+    pub style: WritingStyle,
+}
+
+/// Say the trigger, get the expansion ("my calendar link" → https://cal.com/…).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Snippet {
+    pub trigger: String,
+    pub text: String,
+}
+
+pub fn default_app_rules() -> Vec<AppRule> {
+    let rule = |app: &str, style| AppRule {
+        app: app.into(),
+        style,
+    };
+    vec![
+        rule("slack", WritingStyle::Clean),
+        rule("discord", WritingStyle::Clean),
+        rule("messages", WritingStyle::Clean),
+        rule("whatsapp", WritingStyle::Clean),
+        rule("mail", WritingStyle::Email),
+        rule("outlook", WritingStyle::Email),
+        rule("superhuman", WritingStyle::Email),
+        rule("chatgpt", WritingStyle::Prompt),
+        rule("claude", WritingStyle::Prompt),
+        rule("perplexity", WritingStyle::Prompt),
+        rule("terminal", WritingStyle::Verbatim),
+        rule("iterm", WritingStyle::Verbatim),
+        rule("warp", WritingStyle::Verbatim),
+        rule("ghostty", WritingStyle::Verbatim),
+        rule("word", WritingStyle::Formal),
+        rule("pages", WritingStyle::Formal),
+    ]
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ApiKeys {
+    pub openai: String,
+    pub groq: String,
+    pub openrouter: String,
+    pub huggingface: String,
+    pub custom: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    // Shortcut
+    pub hotkey: String,
+    pub hotkey_mode: HotkeyMode,
+
+    // Microphone + language
+    /// `None` = the system default microphone.
+    pub input_device: Option<String>,
+    /// Whisper language code ("en", "de", ...) or "auto".
+    pub language: String,
+
+    // Speech to text
+    pub stt_provider: SttProvider,
+    pub stt_model: String,
+    pub stt_base_url: String,
+
+    // AI writing (polish + meeting notes)
+    pub llm_provider: LlmProvider,
+    pub llm_model: String,
+    pub llm_base_url: String,
+    pub polish: bool,
+    pub style: WritingStyle,
+    /// Names, product terms and jargon. Helps both Whisper and the AI spell them right.
+    pub vocabulary: String,
+
+    // Output
+    pub output: OutputMode,
+    pub restore_clipboard: bool,
+    pub sounds: bool,
+    pub overlay: bool,
+
+    // Meetings
+    pub meeting_save_audio: bool,
+    pub meeting_auto_notes: bool,
+    /// Audio is transcribed in slices of about this many seconds while you record.
+    pub meeting_chunk_secs: u32,
+
+    /// Notes template id for new meetings (see `templates.rs`).
+    pub meeting_template: String,
+    /// Your own template, used when `meeting_template` is "custom".
+    pub custom_template: String,
+    /// Also record what you hear (the other people on a call) as "Them".
+    pub meeting_system_audio: bool,
+    /// Notice when a Zoom call starts and offer to take notes.
+    pub detect_meetings: bool,
+
+    // Smart dictation
+    /// Second shortcut: edit selected text (or ask AI) by voice.
+    pub command_hotkey: String,
+    /// Third shortcut: paste your last dictation again.
+    pub paste_last_hotkey: String,
+    /// Pick the writing style from the app you're dictating into.
+    pub app_aware: bool,
+    pub app_rules: Vec<AppRule>,
+    pub snippets: Vec<Snippet>,
+    /// "new line", "new paragraph", "scratch that".
+    pub voice_commands: bool,
+    /// In press-to-start mode, stop after this many seconds of silence (0 = never).
+    pub auto_stop_silence_secs: f32,
+    /// Safety net: stop a dictation after this many seconds.
+    pub max_dictation_secs: u32,
+    /// Load the on-device model at startup so the first dictation is instant.
+    pub warm_up: bool,
+
+    // App
+    /// Closing the window keeps Utter running in the menu bar / tray.
+    pub run_in_background: bool,
+    pub launch_at_login: bool,
+
+    pub keys: ApiKeys,
+    pub onboarded: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            hotkey: default_hotkey().to_string(),
+            hotkey_mode: HotkeyMode::Hold,
+            input_device: None,
+            language: "auto".into(),
+            stt_provider: SttProvider::Local,
+            stt_model: SttProvider::Local.default_model().into(),
+            stt_base_url: "http://localhost:8000/v1".into(),
+            llm_provider: LlmProvider::OpenRouter,
+            llm_model: LlmProvider::OpenRouter.default_model().into(),
+            llm_base_url: LlmProvider::OpenRouter.default_base_url().into(),
+            polish: false,
+            style: WritingStyle::Clean,
+            vocabulary: String::new(),
+            output: OutputMode::Paste,
+            restore_clipboard: true,
+            sounds: true,
+            overlay: true,
+            meeting_save_audio: true,
+            meeting_auto_notes: true,
+            meeting_chunk_secs: 25,
+            meeting_template: "general".into(),
+            custom_template: String::new(),
+            meeting_system_audio: true,
+            detect_meetings: true,
+            command_hotkey: default_command_hotkey().to_string(),
+            paste_last_hotkey: default_paste_last_hotkey().to_string(),
+            app_aware: true,
+            app_rules: default_app_rules(),
+            snippets: Vec::new(),
+            voice_commands: true,
+            auto_stop_silence_secs: 0.0,
+            max_dictation_secs: 600,
+            warm_up: true,
+            run_in_background: true,
+            launch_at_login: false,
+            keys: ApiKeys::default(),
+            onboarded: false,
+        }
+    }
+}
+
+/// Alt/Option+Space on macOS. On Windows Alt+Space opens the window menu, so use Ctrl+Shift+Space.
+pub fn default_hotkey() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Alt+Space"
+    } else {
+        "Ctrl+Shift+Space"
+    }
+}
+
+pub fn default_command_hotkey() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Alt+Shift+Space"
+    } else {
+        "Ctrl+Alt+Space"
+    }
+}
+
+pub fn default_paste_last_hotkey() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Alt+Shift+V"
+    } else {
+        "Ctrl+Alt+V"
+    }
+}
+
+impl Settings {
+    /// The writing style for text going into `app` (None = unknown app).
+    /// Returns `Verbatim` when AI polish is off.
+    pub fn style_for_app(&self, app: Option<&str>) -> WritingStyle {
+        if !self.polish {
+            return WritingStyle::Verbatim;
+        }
+        if self.app_aware {
+            if let Some(app) = app {
+                let app = app.to_lowercase();
+                for rule in &self.app_rules {
+                    let key = rule.app.trim().to_lowercase();
+                    if !key.is_empty() && app.contains(&key) {
+                        return rule.style;
+                    }
+                }
+            }
+        }
+        self.style
+    }
+
+    pub fn load() -> Self {
+        match std::fs::read_to_string(settings_path()) {
+            Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
+                eprintln!("settings.json could not be read ({e}); using defaults");
+                Settings::default()
+            }),
+            Err(_) => Settings::default(),
+        }
+    }
+
+    pub fn save(&self) -> Result<(), String> {
+        let path = settings_path();
+        let json = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
+        std::fs::write(&path, json).map_err(|e| format!("Could not save settings: {e}"))?;
+        restrict_permissions(&path);
+        Ok(())
+    }
+
+    /// The API key the current speech-to-text provider needs (empty if none).
+    pub fn stt_key(&self) -> &str {
+        match self.stt_provider {
+            SttProvider::Local => "",
+            SttProvider::OpenAi => &self.keys.openai,
+            SttProvider::Groq => &self.keys.groq,
+            SttProvider::OpenRouter => &self.keys.openrouter,
+            SttProvider::HuggingFace => &self.keys.huggingface,
+            SttProvider::Custom => &self.keys.custom,
+        }
+    }
+
+    /// The API key the current AI-writing provider needs (empty if none).
+    pub fn llm_key(&self) -> &str {
+        match self.llm_provider {
+            LlmProvider::OpenRouter => &self.keys.openrouter,
+            LlmProvider::OpenAi => &self.keys.openai,
+            LlmProvider::Groq => &self.keys.groq,
+            LlmProvider::Ollama => "",
+            LlmProvider::Custom => &self.keys.custom,
+        }
+    }
+
+    /// Is the AI-writing provider set up well enough to try?
+    pub fn llm_ready(&self) -> bool {
+        matches!(self.llm_provider, LlmProvider::Ollama | LlmProvider::Custom)
+            || !self.llm_key().trim().is_empty()
+    }
+
+    /// Short label like "On-device · ggml-base.en.bin" for chips in the UI.
+    pub fn stt_label(&self) -> String {
+        let model = self
+            .stt_model
+            .trim_start_matches("ggml-")
+            .trim_end_matches(".bin");
+        format!("{} · {}", self.stt_provider.label(), model)
+    }
+}
+
+#[cfg(unix)]
+fn restrict_permissions(path: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+}
+
+#[cfg(not(unix))]
+fn restrict_permissions(_path: &std::path::Path) {
+    // On Windows, %APPDATA% is already private to the user account.
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_rules_pick_style() {
+        let s = Settings {
+            polish: true,
+            style: WritingStyle::Clean,
+            ..Settings::default()
+        };
+        assert_eq!(s.style_for_app(Some("Mail")), WritingStyle::Email);
+        assert_eq!(s.style_for_app(Some("iTerm2")), WritingStyle::Verbatim);
+        assert_eq!(s.style_for_app(Some("Figma")), WritingStyle::Clean);
+        assert_eq!(s.style_for_app(None), WritingStyle::Clean);
+    }
+
+    #[test]
+    fn polish_off_means_verbatim() {
+        let s = Settings::default();
+        assert_eq!(s.style_for_app(Some("Mail")), WritingStyle::Verbatim);
+    }
+
+    #[test]
+    fn old_settings_files_still_load() {
+        let s: Settings = serde_json::from_str(r#"{"hotkey":"F5"}"#).unwrap();
+        assert_eq!(s.hotkey, "F5");
+        assert!(!s.app_rules.is_empty());
+    }
+}

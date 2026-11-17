@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Builds Utter.app (release, Metal-accelerated Whisper) into ./dist.
+#
+#   ./scripts/bundle-macos.sh            # build for this Mac's CPU
+#   JOBS=2 ./scripts/bundle-macos.sh     # limit parallel compile jobs (less RAM)
+#
+# Needs: Xcode command line tools, cmake (brew install cmake).
+# The app is ad-hoc signed: fine on your own Mac. To share it with others
+# you'd sign with a Developer ID and notarize (see README).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+JOBS="${JOBS:-2}"
+VERSION="$(grep -m1 '^version' Cargo.toml | cut -d '"' -f2)"
+APP="dist/Utter.app"
+
+echo "▸ Building Utter $VERSION (release, metal, -j $JOBS)…"
+cargo build --release --features metal -j "$JOBS"
+
+echo "▸ Assembling $APP…"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp target/release/utter "$APP/Contents/MacOS/Utter"
+
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>             <string>Utter</string>
+    <key>CFBundleDisplayName</key>      <string>Utter</string>
+    <key>CFBundleIdentifier</key>       <string>app.utter</string>
+    <key>CFBundleExecutable</key>       <string>Utter</string>
+    <key>CFBundlePackageType</key>      <string>APPL</string>
+    <key>CFBundleVersion</key>          <string>$VERSION</string>
+    <key>CFBundleShortVersionString</key><string>$VERSION</string>
+    <key>LSMinimumSystemVersion</key>   <string>12.0</string>
+    <key>NSHighResolutionCapable</key>  <true/>
+    <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Utter listens while you hold your shortcut or record a meeting, and turns your speech into text.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Utter records your computer's audio during meetings so the other people on a call are in the transcript.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Utter shows a notification when your meeting notes are ready.</string>
+</dict>
+</plist>
+PLIST
+
+if [[ -f assets/Utter.icns ]]; then
+  cp assets/Utter.icns "$APP/Contents/Resources/Utter.icns"
+  /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string Utter" "$APP/Contents/Info.plist"
+fi
+
+echo "▸ Signing (ad-hoc)…"
+codesign --force --deep --sign - "$APP"
+
+echo "✓ Done: $APP"
+echo "  Open it with:  open $APP"
+echo "  First run: allow Microphone, then add Utter under"
+echo "  System Settings → Privacy & Security → Accessibility (for pasting)."
