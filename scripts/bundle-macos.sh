@@ -17,7 +17,7 @@ APP="dist/Utter.app"
 echo "▸ Building Utter $VERSION (release, metal, -j $JOBS)…"
 cargo build --release --features metal -j "$JOBS"
 
-echo "▸ Assembling $APP…"
+echo "▸ Assembling ${APP}…"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp target/release/utter "$APP/Contents/MacOS/Utter"
