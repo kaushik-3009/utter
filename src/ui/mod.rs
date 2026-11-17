@@ -102,7 +102,11 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     let hidden = start_hidden && settings.run_in_background && ctl.tray.is_some();
     if !hidden {
         ctl.app.show()?;
-        ctl.fit_to_screen();
+    }
+    // The native window only exists once the event loop runs, so size it then.
+    {
+        let ctl = ctl.clone();
+        slint::Timer::single_shot(Duration::from_millis(50), move || ctl.fit_to_screen());
     }
     slint::run_event_loop_until_quit()?;
     let _ = ctl.overlay.hide();

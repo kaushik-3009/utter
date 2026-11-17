@@ -12,6 +12,7 @@ component StepTile inherits Rectangle {
     background: Theme.card-hi;
     border-radius: 12px;
     horizontal-stretch: 1;
+    min-width: 0px;
     VerticalLayout {
         padding: 16px;
         spacing: 8px;
@@ -83,12 +84,14 @@ component WelcomeCard inherits Card {
     HorizontalLayout {
         spacing: 12px;
         StepTile {
+            preferred-width: 100px;
             n: "1";
             title: "Pick a speech engine";
             body: "On-device Whisper is private and free. Base (142 MB) is a good start.";
-            HorizontalLayout {
-                spacing: 6px;
-                alignment: start;
+            FlexboxLayout {
+                flex-wrap: wrap;
+                spacing-horizontal: 6px;
+                spacing-vertical: 6px;
                 if AppState.base-model == 2: Chip {
                     text: "✓ Base model ready";
                     tint: Theme.green;
@@ -114,12 +117,14 @@ component WelcomeCard inherits Card {
         }
 
         StepTile {
+            preferred-width: 100px;
             n: "2";
             title: "Allow the microphone";
             body: AppState.welcome-perms;
         }
 
         StepTile {
+            preferred-width: 100px;
             n: "3";
             title: "Try it anywhere";
             body: AppState.welcome-try;
