@@ -12,21 +12,21 @@ component Check inherits CheckBox {
 
 component ShortcutEditor inherits VerticalLayout {
     in property <int> index;
-    in property <ShortcutRow> row;
-    property <string> buf: root.row.text;
+    in property <ShortcutRow> shortcut;
+    property <string> buf: root.shortcut.text;
     spacing: 2px;
     HorizontalLayout {
         spacing: 10px;
         Text {
             width: 110px;
-            text: root.row.label;
+            text: root.shortcut.label;
             color: Theme.text;
             vertical-alignment: center;
         }
 
         LineEdit {
             width: 200px;
-            placeholder-text: root.row.hint;
+            placeholder-text: root.shortcut.hint;
             text <=> root.buf;
             accepted => {
                 AppState.apply-shortcut(root.index, root.buf);
@@ -41,7 +41,7 @@ component ShortcutEditor inherits VerticalLayout {
         }
 
         Kbd {
-            text: root.row.pretty;
+            text: root.shortcut.pretty;
         }
 
         Rectangle { }
@@ -50,9 +50,9 @@ component ShortcutEditor inherits VerticalLayout {
     HorizontalLayout {
         padding-left: 120px;
         Text {
-            text: root.row.message;
+            text: root.shortcut.message;
             font-size: 12.5px;
-            color: root.row.message-kind == 1 ? Theme.green : (root.row.message-kind == 2 ? Theme.red : Theme.faint);
+            color: root.shortcut.message-kind == 1 ? Theme.green : (root.shortcut.message-kind == 2 ? Theme.red : Theme.faint);
             wrap: word-wrap;
         }
     }
@@ -125,7 +125,7 @@ export component SettingsPage inherits ScrollView {
 
             for s[i] in AppState.shortcuts: ShortcutEditor {
                 index: i;
-                row: s;
+                shortcut: s;
             }
 
             Text {

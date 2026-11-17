@@ -77,6 +77,24 @@ Want to save your laptop entirely? Push to GitHub and `.github/workflows/ci.yml`
 
 With `cargo run`, these permissions go to **your terminal app**. Restart the terminal after changing them.
 
+### Phonon: a small local English model (optional)
+
+[Phonon](https://huggingface.co/FermionResearch/Phonon-2) from Fermion Research is a compressed version of NVIDIA's Parakeet, about 160 MB. Its makers call it the most accurate open English speech model under 900 MB. Utter talks to it through Fermion's local server, which runs on the CPU on Windows, macOS and Linux.
+
+One-time setup (Windows: the normal `torch` wheel is already the CPU build):
+
+```bash
+pip install fermion-research torch safetensors soundfile scipy zstandard
+```
+
+Keep the server running while you use Utter:
+
+```bash
+fermion serve phonon-2
+```
+
+Then pick **Phonon (local)** on the Models page. The model name must match the one you served: `phonon-2`, `phonon-2.5-en` (more accurate English) or `phonon-2.5` (25 languages). The server listens on `http://127.0.0.1:8000/v1`. Your vocabulary is sent as hotwords. The weights are licensed CC-BY-4.0.
+
 ### 6. Test checklist
 
 **Dictation**

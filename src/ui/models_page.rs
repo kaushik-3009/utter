@@ -22,6 +22,9 @@ pub(super) fn wire(ctl: &Rc<Ctl>) {
                     return;
                 }
                 s.stt_provider = p;
+                if p == SttProvider::Phonon {
+                    s.stt_base_url = crate::config::PHONON_URL.to_string();
+                }
                 s.stt_model = if p == SttProvider::Local {
                     // Prefer a model that's already downloaded.
                     models::downloaded_models()
@@ -183,10 +186,14 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
         SttProvider::Groq => &["whisper-large-v3-turbo", "whisper-large-v3"],
         SttProvider::OpenRouter => &["google/gemini-2.5-flash", "google/gemini-2.5-flash-lite"],
         SttProvider::HuggingFace => &["openai/whisper-large-v3-turbo", "openai/whisper-large-v3"],
+        SttProvider::Phonon => &["phonon-2", "phonon-2.5-en", "phonon-2.5"],
         _ => &[],
     };
     state.set_stt_key_ok(!settings.stt_key().trim().is_empty());
-    state.set_stt_needs_key(settings.stt_provider != SttProvider::Custom);
+    state.set_stt_needs_key(!matches!(
+        settings.stt_provider,
+        SttProvider::Custom | SttProvider::Phonon
+    ));
 
     // ---- AI writing ----
     let llm_suggestions: &[&str] = match settings.llm_provider {

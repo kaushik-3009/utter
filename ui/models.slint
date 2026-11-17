@@ -325,7 +325,7 @@ component LocalModels inherits VerticalLayout {
 }
 
 component CloudStt inherits Card {
-    property <bool> custom: Prefs.stt-provider == 5;
+    property <bool> custom: Prefs.stt-provider == 5 || Prefs.stt-provider == 6;
     Text {
         text: (AppState.stt-choices.length > Prefs.stt-provider ? AppState.stt-choices[Prefs.stt-provider].title : "") + " settings";
         font-size: 16px;
@@ -344,7 +344,9 @@ component CloudStt inherits Card {
         }
     }
     if root.custom: Muted {
-        text: "Any server with an OpenAI-style /audio/transcriptions endpoint (faster-whisper-server, LocalAI, vLLM, …).";
+        text: Prefs.stt-provider == 6
+            ? "Runs Fermion Research's Phonon on this computer (English, ~160 MB). One-time setup: pip install fermion-research torch safetensors soundfile scipy zstandard. Then keep this running: fermion serve phonon-2 (use the model name below)."
+            : "Any server with an OpenAI-style /audio/transcriptions endpoint (faster-whisper-server, LocalAI, vLLM, …).";
     }
 
     Field {
@@ -447,12 +449,13 @@ export component ModelsPage inherits ScrollView {
             text: "SPEECH TO TEXT";
         }
 
-        // Two rows of three cards.
-        for row in 2: HorizontalLayout {
+        // Rows of three cards.
+        for r in 3: HorizontalLayout {
             spacing: 10px;
-            for col in 3: ChoiceCard {
-                property <int> idx: row * 3 + col;
+            for c in 3: ChoiceCard {
+                property <int> idx: r * 3 + c;
                 horizontal-stretch: 1;
+                visible: AppState.stt-choices.length > self.idx;
                 title: AppState.stt-choices.length > self.idx ? AppState.stt-choices[self.idx].title : "";
                 body: AppState.stt-choices.length > self.idx ? AppState.stt-choices[self.idx].body : "";
                 is-private: AppState.stt-choices.length > self.idx && AppState.stt-choices[self.idx].is-private;

@@ -41,6 +41,19 @@ pub fn transcribe(settings: &Settings, samples: &[f32]) -> Result<Transcript, St
             let base = settings.stt_base_url.clone();
             openai_compatible("Your server", &base, settings, samples)?
         }
+        SttProvider::Phonon => {
+            let base = if settings.stt_base_url.trim().is_empty() {
+                crate::config::PHONON_URL.to_string()
+            } else {
+                settings.stt_base_url.clone()
+            };
+            openai_compatible("Phonon", &base, settings, samples).map_err(|e| {
+                format!(
+                    "{e} Is the Phonon server running? Start it with: fermion serve {}",
+                    settings.stt_model.trim()
+                )
+            })?
+        }
         SttProvider::OpenRouter => openrouter(settings, samples)?,
         SttProvider::HuggingFace => huggingface(settings, samples)?,
     };
@@ -89,7 +102,9 @@ fn is_sound_tag(w: &str) -> bool {
 
 fn check_key(settings: &Settings, service: &str) -> Result<String, String> {
     let key = settings.stt_key().trim().to_string();
-    if key.is_empty() && settings.stt_provider != SttProvider::Custom {
+    if key.is_empty()
+        && !matches!(settings.stt_provider, SttProvider::Custom | SttProvider::Phonon)
+    {
         return Err(format!(
             "Add your {service} API key in Settings → Keys to use {service}."
         ));

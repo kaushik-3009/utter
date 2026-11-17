@@ -71,16 +71,23 @@ pub enum SttProvider {
     HuggingFace,
     /// Your own OpenAI-compatible server (e.g. a self-hosted faster-whisper).
     Custom,
+    /// Fermion Research's Phonon models (Parakeet-based, ~160 MB), served on this
+    /// computer by `fermion serve phonon-2` with an OpenAI-style API.
+    Phonon,
 }
 
+/// Where `fermion serve` listens by default.
+pub const PHONON_URL: &str = "http://127.0.0.1:8000/v1";
+
 impl SttProvider {
-    pub const ALL: [SttProvider; 6] = [
+    pub const ALL: [SttProvider; 7] = [
         SttProvider::Local,
         SttProvider::OpenAi,
         SttProvider::Groq,
         SttProvider::OpenRouter,
         SttProvider::HuggingFace,
         SttProvider::Custom,
+        SttProvider::Phonon,
     ];
 
     pub fn label(self) -> &'static str {
@@ -91,6 +98,7 @@ impl SttProvider {
             SttProvider::OpenRouter => "OpenRouter",
             SttProvider::HuggingFace => "Hugging Face",
             SttProvider::Custom => "Custom server",
+            SttProvider::Phonon => "Phonon (local)",
         }
     }
 
@@ -102,6 +110,7 @@ impl SttProvider {
             SttProvider::OpenRouter => "One key, many audio-capable models (Gemini, GPT-4o).",
             SttProvider::HuggingFace => "Any speech model hosted on Hugging Face.",
             SttProvider::Custom => "Point at any OpenAI-compatible transcription server.",
+            SttProvider::Phonon => "Small, fast, very accurate English. Runs on this computer via fermion serve.",
         }
     }
 
@@ -113,6 +122,7 @@ impl SttProvider {
             SttProvider::OpenRouter => "google/gemini-2.5-flash",
             SttProvider::HuggingFace => "openai/whisper-large-v3-turbo",
             SttProvider::Custom => "whisper-1",
+            SttProvider::Phonon => "phonon-2",
         }
     }
 }
@@ -468,7 +478,7 @@ impl Settings {
             SttProvider::Groq => &self.keys.groq,
             SttProvider::OpenRouter => &self.keys.openrouter,
             SttProvider::HuggingFace => &self.keys.huggingface,
-            SttProvider::Custom => &self.keys.custom,
+            SttProvider::Custom | SttProvider::Phonon => &self.keys.custom,
         }
     }
 

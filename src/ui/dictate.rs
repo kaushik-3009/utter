@@ -120,7 +120,7 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
                 ))
             }
         }
-        SttProvider::Local | SttProvider::Custom => None,
+        SttProvider::Local | SttProvider::Custom | SttProvider::Phonon => None,
         p if settings.stt_key().trim().is_empty() => Some(format!(
             "{} needs an API key. Add it in Settings → Keys.",
             p.label()
