@@ -1,28 +1,41 @@
-// Colours, type scale and the reusable widgets that give Utter its look.
-// Dark, calm, one violet accent.
+// Colours, type and the reusable widgets that give Utter its look.
+// "Editorial": warm cream paper, brown-black ink, Newsreader serif for
+// headings, Inter for everything else, one sage accent. Hairlines, not boxes.
+
+import "fonts/inter-latin-400-normal.ttf";
+import "fonts/inter-latin-500-normal.ttf";
+import "fonts/inter-latin-600-normal.ttf";
+import "fonts/newsreader-latin-400-normal.ttf";
+import "fonts/newsreader-latin-500-normal.ttf";
+import "fonts/newsreader-latin-400-italic.ttf";
 
 export global Theme {
-    out property <color> bg: #0b0c10;
-    out property <color> sidebar: #0f1015;
-    out property <color> card: #14161c;
-    out property <color> card-hi: #1b1e26;
-    out property <color> field: #0e0f14;
-    out property <color> border: #22252e;
-    out property <color> border-soft: #1a1c23;
-    out property <color> text: #ecedf3;
-    out property <color> muted: #9095a8;
-    out property <color> faint: #5f6476;
-    out property <color> accent: #8b7cff;
-    out property <color> accent-deep: #6c5ce7;
+    out property <string> sans: "Inter";
+    out property <string> serif: "Newsreader 16pt 16pt";
+
+    out property <color> bg: #f7f4ee;
+    out property <color> sidebar: #f7f4ee;
+    out property <color> card: #fdfbf7;
+    out property <color> card-hi: #f1ece3;
+    out property <color> field: #fdfbf7;
+    out property <color> border: #e2dbcf;
+    out property <color> border-soft: #e7e1d6;
+    out property <color> hover: #efe9de;
+    out property <color> ink: #2b2722;
+    out property <color> text: #2b2722;
+    out property <color> muted: #857c70;
+    out property <color> faint: #ada293;
+    out property <color> accent: #3f6b4f;
+    out property <color> accent-deep: #2c5039;
+    out property <color> accent-2: #4d6f84;
+    out property <color> red: #b5523b;
+    out property <color> green: #3f7d55;
+    out property <color> amber: #9a6a1c;
     /// Widest the reading column gets on big windows.
-    out property <length> column: 880px;
-    out property <color> accent-2: #5ec4ff;
-    out property <color> red: #ff5e7a;
-    out property <color> green: #42dc9b;
-    out property <color> amber: #ffba52;
+    out property <length> column: 640px;
 
     public pure function soft(c: color) -> color {
-        return c.with-alpha(0.16);
+        return c.with-alpha(0.10);
     }
 
     // Colour for a "kind" number sent from Rust:
@@ -51,86 +64,154 @@ export global Theme {
 }
 
 // ---------------------------------------------------------------------------
+// Type
+// ---------------------------------------------------------------------------
+
+/// Serif text for headings and quotes.
+export component Serif inherits Text {
+    font-family: Theme.serif;
+    font-weight: 400;
+    color: Theme.text;
+    font-size: 19px;
+}
+
+// ---------------------------------------------------------------------------
 // Containers and text
 // ---------------------------------------------------------------------------
 
+/// A section of a page: a hairline on top and white space, no box.
+/// Give it a `title` (and `subtitle`) for the settings-style layout: the
+/// name in serif on the left, the controls on the right.
+/// `boxed: true` gives a paper panel for the few places that need one.
 export component Card inherits Rectangle {
-    in property <length> pad: 20px;
+    in property <length> pad: 22px;
     in property <length> gap: 10px;
-    background: Theme.card;
+    in property <bool> boxed: false;
+    in property <string> title;
+    in property <string> subtitle;
+    background: root.boxed ? Theme.card : transparent;
+    border-radius: root.boxed ? 12px : 0px;
+    border-width: root.boxed ? 1px : 0px;
     border-color: Theme.border-soft;
-    border-width: 1px;
-    border-radius: 16px;
-    VerticalLayout {
-        padding: root.pad;
-        spacing: root.gap;
-        @children
+
+    if !root.boxed: Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: 1px;
+        background: Theme.border-soft;
+    }
+
+    HorizontalLayout {
+        padding-top: root.pad;
+        padding-bottom: root.boxed ? root.pad : 6px;
+        padding-left: root.boxed ? root.pad : 0px;
+        padding-right: root.boxed ? root.pad : 0px;
+        spacing: 24px;
+
+        if root.title != "": VerticalLayout {
+            width: 180px;
+            spacing: 2px;
+            alignment: start;
+            Serif {
+                text: root.title;
+                font-size: 19px;
+                wrap: word-wrap;
+            }
+
+            if root.subtitle != "": Text {
+                text: root.subtitle;
+                font-size: 12.5px;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: root.gap;
+            @children
+        }
     }
 }
 
-/// The page's reading column: centred, never wider than `Theme.column`,
-/// with comfortable margins. Put it inside a ScrollView for long pages.
+/// The page's reading column: centred, never wider than `max`,
+/// with generous margins. Put it inside a ScrollView for long pages.
 export component Column inherits HorizontalLayout {
-    in property <length> gap: 16px;
-    alignment: center;
-    padding-left: 32px;
-    padding-right: 32px;
-    padding-top: 28px;
-    padding-bottom: 32px;
-    VerticalLayout {
-        max-width: Theme.column;
+    in property <length> gap: 12px;
+    in property <length> max: Theme.column;
+    padding-left: 48px;
+    padding-right: 48px;
+    padding-top: 56px;
+    padding-bottom: 48px;
+    // Spacers on both sides take only what the capped column leaves over.
+    Rectangle {
         horizontal-stretch: 1;
+    }
+
+    VerticalLayout {
+        max-width: root.max;
+        horizontal-stretch: 1000;
         spacing: root.gap;
         alignment: start;
         @children
     }
+
+    Rectangle {
+        horizontal-stretch: 1;
+    }
 }
 
-/// Page heading with a one-line explanation under it.
+/// Page heading in serif, with a line of explanation under it.
 export component PageHeader inherits VerticalLayout {
     in property <string> title;
     in property <string> subtitle;
-    spacing: 4px;
-    padding-bottom: 8px;
-    Text {
+    in property <string> kicker;
+    spacing: 6px;
+    padding-bottom: 18px;
+    if root.kicker != "": Text {
+        text: root.kicker;
+        font-size: 13px;
+        color: Theme.muted;
+    }
+    Serif {
         text: root.title;
-        font-size: 24px;
-        font-weight: 700;
-        color: Theme.text;
+        font-size: 38px;
+        wrap: word-wrap;
     }
 
-    Text {
+    if root.subtitle != "": Text {
         text: root.subtitle;
-        font-size: 13.5px;
+        font-size: 15px;
         color: Theme.muted;
         wrap: word-wrap;
     }
 }
 
+/// A section heading, in serif.
 export component SectionLabel inherits Text {
-    font-size: 11px;
-    font-weight: 700;
-    color: Theme.faint;
-    letter-spacing: 1px;
+    font-family: Theme.serif;
+    font-size: 19px;
+    font-weight: 400;
+    color: Theme.text;
 }
 
-/// Muted helper text that wraps.
+/// Grey helper text that wraps.
 export component Muted inherits Text {
     color: Theme.muted;
+    font-size: 13px;
     wrap: word-wrap;
 }
 
-/// Title + optional subtitle at the top of a settings card.
+/// Title + optional subtitle inside a section.
 export component CardTitle inherits VerticalLayout {
     in property <string> title;
     in property <string> subtitle;
     spacing: 2px;
     padding-bottom: 4px;
-    Text {
+    Serif {
         text: root.title;
-        font-size: 15px;
-        font-weight: 600;
-        color: Theme.text;
+        font-size: 19px;
     }
 
     if root.subtitle != "": Text {
@@ -142,10 +223,10 @@ export component CardTitle inherits VerticalLayout {
 }
 
 // ---------------------------------------------------------------------------
-// Buttons, pills, chips
+// Buttons, tones, chips, switches
 // ---------------------------------------------------------------------------
 
-/// kind: 0 small (outlined), 1 primary, 2 ghost, 3 danger.
+/// kind: 0 quiet (sage text), 1 primary (ink pill), 2 secondary (outlined pill), 3 danger.
 export component Btn inherits Rectangle {
     in property <string> text;
     in property <int> kind: 0;
@@ -155,30 +236,27 @@ export component Btn inherits Rectangle {
     property <bool> solid: root.kind == 1 || root.kind == 3;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    min-height: root.kind == 0 ? 28px : 34px;
-    border-radius: root.kind == 0 ? 8px : 10px;
-    border-width: root.solid ? 0px : 1px;
-    border-color: ta.has-hover && root.enabled ? Theme.accent.with-alpha(0.55) : Theme.border;
-    background: root.kind == 1
-        ? (ta.pressed ? @linear-gradient(180deg, Theme.accent-deep 0%, Theme.accent-deep 100%)
-            : ta.has-hover ? @linear-gradient(180deg, #a196ff 0%, #7d6cf0 100%)
-            : @linear-gradient(180deg, Theme.accent 0%, Theme.accent-deep 100%))
-        : root.kind == 3 ? (ta.has-hover ? Theme.red : Theme.red.darker(0.15))
-        : root.kind == 2 ? (ta.has-hover ? #262935 : Theme.card-hi)
-        : (ta.has-hover ? Theme.card-hi : transparent);
-    drop-shadow-blur: root.kind == 1 ? 14px : 0px;
-    drop-shadow-offset-y: 4px;
-    drop-shadow-color: Theme.accent.with-alpha(root.kind == 1 && root.enabled ? 0.28 : 0);
-    opacity: root.enabled ? 1 : 0.45;
+    min-height: root.kind == 0 ? 26px : 32px;
+    border-radius: self.height / 2;
+    border-width: root.kind == 2 ? 1px : 0px;
+    border-color: ta.has-hover ? Theme.ink : #cfc6b7;
+    background: root.kind == 1 ? (ta.has-hover ? #45403a : Theme.ink)
+        : root.kind == 3 ? (ta.has-hover ? Theme.red.darker(0.1) : Theme.red)
+        : root.kind == 2 ? (ta.has-hover ? Theme.card : transparent)
+        : transparent;
+    opacity: root.enabled ? 1 : 0.4;
+    animate background, border-color { duration: 100ms; }
 
     HorizontalLayout {
-        padding-left: root.kind == 0 ? 11px : 16px;
+        padding-left: root.kind == 0 ? 2px : 16px;
         padding-right: self.padding-left;
         Text {
             text: root.text;
-            color: root.solid ? white : (root.kind == 2 ? Theme.text : Theme.muted);
-            font-size: root.kind == 0 ? 12.5px : 13.5px;
-            font-weight: root.solid ? 600 : 500;
+            color: root.solid ? Theme.bg
+                : root.kind == 2 ? Theme.text
+                : (ta.has-hover ? Theme.accent-deep : Theme.accent);
+            font-size: 13px;
+            font-weight: root.kind == 0 ? 400 : 500;
             vertical-alignment: center;
             horizontal-alignment: center;
         }
@@ -193,7 +271,7 @@ export component Btn inherits Rectangle {
     }
 }
 
-/// A selectable rounded pill (writing styles, tabs, options).
+/// A selectable option (tones, tabs): plain text, underlined when chosen.
 export component Pill inherits Rectangle {
     in property <string> text;
     in property <bool> selected;
@@ -201,21 +279,26 @@ export component Pill inherits Rectangle {
 
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    min-height: 28px;
-    border-radius: 14px;
-    border-width: 1px;
-    border-color: root.selected ? Theme.accent : (ta.has-hover ? Theme.accent.with-alpha(0.5) : Theme.border);
-    background: root.selected ? Theme.soft(Theme.accent) : transparent;
+    min-height: 30px;
 
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: 0px;
+        padding-right: 0px;
         Text {
             text: root.text;
-            font-size: 13px;
-            color: root.selected ? Theme.text : Theme.muted;
+            font-size: 14px;
+            font-weight: root.selected ? 500 : 400;
+            color: root.selected || ta.has-hover ? Theme.text : Theme.muted;
             vertical-alignment: center;
         }
+    }
+
+    Rectangle {
+        x: 0;
+        y: root.height - 3px;
+        width: root.width;
+        height: 1.5px;
+        background: root.selected ? Theme.ink : transparent;
     }
 
     ta := TouchArea {
@@ -226,57 +309,110 @@ export component Pill inherits Rectangle {
     }
 }
 
-/// A small rounded label, e.g. "On-device · base.en".
-export component Chip inherits Rectangle {
+/// An on/off switch with an optional label on its left. Same API as CheckBox.
+export component Toggle inherits HorizontalLayout {
     in property <string> text;
-    in property <color> tint: Theme.accent;
-    horizontal-stretch: 0;
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled;
+    spacing: 14px;
     vertical-stretch: 0;
-    border-radius: 11px;
-    background: Theme.soft(root.tint);
-    HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        padding-top: 3px;
-        padding-bottom: 3px;
-        Text {
-            text: root.text;
-            font-size: 12px;
-            color: root.tint;
-            vertical-alignment: center;
+
+    if root.text != "": Text {
+        text: root.text;
+        color: Theme.text;
+        font-size: 14px;
+        wrap: word-wrap;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 30px;
+            height: 18px;
+            border-radius: 9px;
+            background: root.checked ? Theme.accent : #d9d1c3;
+            opacity: root.enabled ? 1 : 0.45;
+            animate background { duration: 120ms; }
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                y: 2px;
+                x: root.checked ? 14px : 2px;
+                border-radius: 7px;
+                background: white;
+                animate x { duration: 120ms; easing: ease-out; }
+            }
+
+            TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: pointer;
+                clicked => {
+                    root.checked = !root.checked;
+                    root.toggled();
+                }
+            }
         }
     }
 }
 
-/// A keyboard key, e.g. ⌥ Space.
+/// A small status label, e.g. "In use": a coloured dot and text.
+export component Chip inherits HorizontalLayout {
+    in property <string> text;
+    in property <color> tint: Theme.accent;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    spacing: 6px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: root.tint;
+        }
+    }
+
+    Text {
+        text: root.text;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: root.tint;
+        vertical-alignment: center;
+    }
+}
+
+/// A keyboard key, e.g. Ctrl + Shift + Space.
 export component Kbd inherits Rectangle {
     in property <string> text;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: 6px;
-    background: Theme.card-hi;
-    border-color: Theme.border;
+    border-radius: 5px;
+    background: Theme.card;
+    border-color: #ddd5c7;
     border-width: 1px;
     HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        padding-top: 3px;
-        padding-bottom: 3px;
+        padding-left: 7px;
+        padding-right: 7px;
+        padding-top: 1px;
+        padding-bottom: 1px;
         Text {
             text: root.text;
-            font-family: "monospace";
-            font-size: 13px;
+            font-size: 12px;
+            font-weight: 500;
             color: Theme.text;
             vertical-alignment: center;
         }
     }
 }
 
-/// Clickable text that looks like a link.
+/// Clickable sage text.
 export component Link inherits Text {
     callback clicked;
-    color: ta.has-hover ? Theme.accent.brighter(0.2) : Theme.accent;
-    font-size: 12.5px;
+    color: ta.has-hover ? Theme.accent-deep : Theme.accent;
+    font-size: 13px;
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -288,31 +424,30 @@ export component Link inherits Text {
 /// A coloured dot.
 export component Dot inherits Rectangle {
     in property <color> tint;
-    in property <length> size: 8px;
+    in property <length> size: 6px;
     width: root.size;
     height: root.size;
     border-radius: root.size / 2;
     background: root.tint;
 }
 
-/// Faint centred message for empty lists.
+/// Quiet message for empty lists.
 export component EmptyState inherits VerticalLayout {
     in property <string> title;
     in property <string> body;
-    padding-top: 26px;
-    padding-bottom: 26px;
+    padding-top: 28px;
+    padding-bottom: 28px;
     spacing: 4px;
     alignment: center;
-    Text {
+    Serif {
         text: root.title;
-        font-size: 17px;
-        font-weight: 700;
-        color: Theme.text;
+        font-size: 21px;
         horizontal-alignment: center;
     }
 
     Text {
         text: root.body;
+        font-size: 13px;
         color: Theme.muted;
         horizontal-alignment: center;
         wrap: word-wrap;
@@ -330,9 +465,9 @@ export component Icon inherits Path {
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: root.tint;
-    stroke-width: 1.8px;
+    stroke-width: 1.6px;
     fill: transparent;
-    commands: root.name == "mic" ? "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21 M8.5 21h7"
+    commands: root.name == "mic" ? "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21"
         : root.name == "notes" ? "M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7 M9 16h7"
         : root.name == "history" ? "M12 21a9 9 0 1 0-9-9 M3 12V7 M3 12h5 M12 7v5l3 3"
         : root.name == "models" ? "M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9"
@@ -345,10 +480,10 @@ export component Icon inherits Path {
 // Live visuals
 // ---------------------------------------------------------------------------
 
-/// A row of bars that dance with the input level.
+/// A row of thin bars that dance with the input level.
 export component LevelBars inherits Rectangle {
     in property <float> level;
-    in property <color> tint: Theme.red;
+    in property <color> tint: Theme.ink;
     property <int> n: 24;
     property <length> gap: 3px;
     property <length> bw: max(1px, (root.width - root.gap * (root.n - 1)) / root.n);
@@ -361,112 +496,77 @@ export component LevelBars inherits Rectangle {
         height: max(3px, root.height * (0.12 + Math.clamp(root.level, 0, 1) * self.wobble * self.centre));
         y: (root.height - self.height) / 2;
         border-radius: 2px;
-        background: root.tint.with-alpha(0.5 + 0.5 * self.centre);
+        background: root.tint.with-alpha(0.45 + 0.55 * self.centre);
     }
 }
 
-/// The big round record button with rings that follow your voice.
-/// state: 0 idle, 1 recording, 2 working.
+/// The round record button. state: 0 idle, 1 recording, 2 working.
 export component Orb inherits Rectangle {
     in property <int> state;
     in property <float> level;
     callback clicked;
 
-    property <length> size: 150px;
-    property <length> base-r: root.size * 0.30;
+    property <length> size: 80px;
+    property <length> core: 56px;
     property <float> t: animation-tick() / 1s;
-    property <color> tint: root.state == 1 ? Theme.red : (root.state == 2 ? Theme.accent-2 : Theme.accent);
     property <float> lv: Math.clamp(root.level, 0, 1);
+    property <color> tint: root.state == 1 ? Theme.red : Theme.ink;
 
     width: root.size;
     height: root.size;
 
-    // Idle: a slow breathing halo.
-    if root.state == 0: Rectangle {
-        property <float> breathe: Math.sin(root.t * 1.3 * 1rad) * 0.5 + 0.5;
-        width: (root.base-r + 10px + self.breathe * 4px) * 2;
-        height: self.width;
+    // Recording: one soft ring that breathes with your voice.
+    if root.state == 1: Rectangle {
+        property <length> d: root.core + 6px + root.lv * 18px;
+        width: self.d;
+        height: self.d;
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
-        border-radius: self.width / 2;
-        background: root.tint.with-alpha(0.07);
-    }
-    if root.state == 0: Rectangle {
-        width: (root.base-r + 4px) * 2;
-        height: self.width;
-        x: (root.width - self.width) / 2;
-        y: (root.height - self.height) / 2;
-        border-radius: self.width / 2;
-        background: root.tint.with-alpha(ta.has-hover ? 0.25 : 0.12);
+        border-radius: self.d / 2;
+        background: Theme.red.with-alpha(0.14);
     }
 
-    // Recording: rings expanding outwards, louder = bigger.
-    if root.state == 1: Rectangle {
-        width: (root.base-r + 4px + root.lv * root.size * 0.08) * 2;
-        height: self.width;
-        x: (root.width - self.width) / 2;
-        y: (root.height - self.height) / 2;
-        border-radius: self.width / 2;
-        background: root.tint.with-alpha(0.18);
-    }
-    if root.state == 1: Rectangle {
-        x: 0;
-        y: 0;
-        width: root.width;
-        height: root.height;
-        for i in 3: Rectangle {
-        property <float> phase: Math.mod(root.t * 1.6 + i * 0.33, 1.0);
-        width: (root.base-r + 6px + self.phase * root.size * 0.18 + root.lv * root.size * 0.06) * 2;
-        height: self.width;
-        x: (root.width - self.width) / 2;
-        y: (root.height - self.height) / 2;
-        border-radius: self.width / 2;
-        border-width: 2px;
-        border-color: root.tint.with-alpha((1 - self.phase) * (0.35 + root.lv * 0.5));
-        }
-    }
-
-    // Working: a spinning ring of dots.
+    // Working: a thin ring of dots turning.
     if root.state == 2: Rectangle {
         x: 0;
         y: 0;
         width: root.width;
         height: root.height;
         for i in 12: Rectangle {
-        property <angle> ang: (root.t * 4 + i * 6.2832 / 12) * 1rad;
-        width: 5.2px;
-        height: 5.2px;
-        border-radius: 2.6px;
-        x: root.width / 2 + Math.cos(self.ang) * (root.base-r + 14px) - 2.6px;
-        y: root.height / 2 + Math.sin(self.ang) * (root.base-r + 14px) - 2.6px;
-        background: root.tint.with-alpha(Math.pow(i / 12, 1.5));
+            property <angle> ang: (root.t * 3 + i * 6.2832 / 12) * 1rad;
+            width: 3px;
+            height: 3px;
+            border-radius: 1.5px;
+            x: root.width / 2 + Math.cos(self.ang) * (root.core / 2 + 8px) - 1.5px;
+            y: root.height / 2 + Math.sin(self.ang) * (root.core / 2 + 8px) - 1.5px;
+            background: Theme.ink.with-alpha(Math.pow(i / 12, 1.5));
         }
     }
 
-    // Core
     Rectangle {
-        width: root.base-r * 2;
-        height: self.width;
+        width: root.core;
+        height: root.core;
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
-        border-radius: self.width / 2;
-        background: root.tint;
+        border-radius: root.core / 2;
+        background: ta.has-hover && root.state == 0 ? #45403a : root.tint;
+        animate background { duration: 120ms; }
     }
 
     if root.state == 1: Rectangle {
-        width: root.base-r * 0.55;
-        height: self.width;
+        width: 16px;
+        height: 16px;
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
-        border-radius: 4px;
-        background: white;
+        border-radius: 3px;
+        background: Theme.bg;
     }
     if root.state != 1: Icon {
         name: "mic";
-        tint: white;
-        stroke-width: 3px;
-        width: root.base-r * 0.9;
-        height: self.width;
+        tint: Theme.bg;
+        stroke-width: 1.9px;
+        width: 22px;
+        height: 22px;
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
     }
@@ -479,7 +579,7 @@ export component Orb inherits Rectangle {
     }
 }
 
-/// Sidebar entry.
+/// Sidebar entry: just a word. Ink and medium when selected.
 export component NavItem inherits Rectangle {
     in property <string> icon;
     in property <string> label;
@@ -487,33 +587,22 @@ export component NavItem inherits Rectangle {
     in property <bool> badge;
     callback clicked;
 
-    height: 36px;
-    border-radius: 9px;
-    background: root.selected ? Theme.accent.with-alpha(0.13) : (ta.has-hover ? #ffffff0a : transparent);
-    animate background { duration: 120ms; }
+    height: 30px;
 
-    Icon {
-        name: root.icon;
-        tint: root.selected ? Theme.accent : Theme.muted;
-        x: 12px;
-        y: (root.height - self.height) / 2;
-        width: 18px;
-        height: 18px;
-    }
-
-    Text {
-        x: 40px;
+    t := Text {
+        x: 0;
         y: (root.height - self.height) / 2;
         text: root.label;
         font-size: 14px;
-        font-weight: root.selected ? 600 : 400;
-        color: root.selected ? Theme.text : Theme.muted;
+        font-weight: root.selected ? 500 : 400;
+        color: root.selected || ta.has-hover ? Theme.ink : Theme.muted;
     }
 
     if root.badge: Dot {
+        size: 6px;
         tint: Theme.red;
-        x: root.width - 20px;
-        y: (root.height - 8px) / 2;
+        x: t.width + 8px;
+        y: (root.height - 6px) / 2;
     }
 
     ta := TouchArea {

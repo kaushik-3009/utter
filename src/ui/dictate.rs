@@ -63,19 +63,19 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
     // ---- Hero texts ----
     state.set_idle_line(
         match settings.hotkey_mode {
-            HotkeyMode::Hold => "Hold the shortcut, speak, let go.",
-            HotkeyMode::Toggle => "Press the shortcut to start, again to finish.",
+            HotkeyMode::Hold => "Hold it, talk, let go. It's typed wherever your cursor is.",
+            HotkeyMode::Toggle => "Press it once to start, again when you're done.",
         }
         .into(),
     );
     let phase = ctl.engine.shared.lock().phase;
     let (line, sub) = match phase {
         Phase::Polishing => (
-            "Polishing your words…".to_string(),
+            "Tidying it up…".to_string(),
             format!("{} · {}", settings.style.label(), settings.llm_model),
         ),
         _ => (
-            "Turning speech into text…".to_string(),
+            "Writing it down…".to_string(),
             settings.stt_label(),
         ),
     };
@@ -94,13 +94,13 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
         if cfg!(target_os = "macos") {
             "macOS asks for the microphone the first time. To paste into other apps, allow Utter under Privacy & Security → Accessibility."
         } else {
-            "Windows asks for the microphone the first time you record. Allow it."
+            "Windows asks for the microphone the first time you record. Utter only listens while you hold the shortcut."
         }
         .into(),
     );
     state.set_welcome_try(
         format!(
-            "Click into any text box, hold {}, speak and let go. Select text and hold {} to edit it by voice.",
+            "Click into any text box, hold {}, say a sentence and let go. Later, select text and hold {} to edit it by voice.",
             hotkey::pretty(&settings.hotkey),
             hotkey::pretty(&settings.command_hotkey)
         )
@@ -110,7 +110,7 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
     // ---- A clear, fixable message when the chosen engine can't work yet ----
     let warning: Option<String> = match settings.stt_provider {
         SttProvider::Local if !transcribe::local_available() => Some(
-            "This build doesn't include on-device Whisper. Pick a cloud engine on the Models page."
+            "This build doesn't include on-device Whisper. Pick a cloud engine under Speech & AI."
                 .into(),
         ),
         SttProvider::Local if !models::is_downloaded(&settings.stt_model) => {
@@ -156,7 +156,7 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
             .map(|r| format!("{} → {}", r.app, r.style.label()))
             .collect();
         format!(
-            "✨ Smart: the style follows the app you're in ({}, …). Edit in Settings.",
+            "The tone follows the app you're in: {}, and so on.",
             examples.join(", ")
         )
     } else {
@@ -202,7 +202,7 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
         .stats
         .set(stats, |m| state.set_stats(m));
     state.set_streak(if st.streak > 1 {
-        format!("🔥 {}-day streak", st.streak).into()
+        format!("{}-day streak", st.streak).into()
     } else {
         SharedString::new()
     });
@@ -213,9 +213,9 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
             state.set_has_last(true);
             state.set_last_title(
                 if d.command.is_some() {
-                    "LAST VOICE COMMAND"
+                    "Latest edit by voice"
                 } else {
-                    "LAST DICTATION"
+                    "Latest"
                 }
                 .into(),
             );

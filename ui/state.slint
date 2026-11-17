@@ -173,107 +173,107 @@ export global AppState {
     in-out property <Page> page: Page.dictate;
 
     // ---- Status (updated many times a second) ----
-    in property <int> phase; // 0 idle, 1 recording, 2 transcribing, 3 polishing
-    in property <bool> command-mode;
-    in property <float> level;
-    in property <string> rec-clock;
-    in property <bool> live;
-    in property <string> status-text: "Ready";
-    in property <int> status-kind: 3;
-    in property <string> dictate-keys;
-    in property <string> command-keys;
-    in property <string> stt-label;
-    in property <[Toast]> toasts;
+    in-out property <int> phase; // 0 idle, 1 recording, 2 transcribing, 3 polishing
+    in-out property <bool> command-mode;
+    in-out property <float> level;
+    in-out property <string> rec-clock;
+    in-out property <bool> live;
+    in-out property <string> status-text: "Ready";
+    in-out property <int> status-kind: 3;
+    in-out property <string> dictate-keys;
+    in-out property <string> command-keys;
+    in-out property <string> stt-label;
+    in-out property <[Toast]> toasts;
 
     // ---- Static lists for combo boxes ----
-    in property <[string]> style-names;
-    in property <[string]> style-hints;
-    in property <[string]> templates;
-    in property <[string]> template-hints;
-    in property <[string]> languages;
-    in property <[string]> mics;
+    in-out property <[string]> style-names;
+    in-out property <[string]> style-hints;
+    in-out property <[string]> templates;
+    in-out property <[string]> template-hints;
+    in-out property <[string]> languages;
+    in-out property <[string]> mics;
 
     // ---- Dictate page ----
-    in property <string> idle-line;
-    in property <string> working-line;
-    in property <string> working-sub;
-    in property <string> style-hint;
-    in property <string> smart-hint;
-    in property <string> needs-llm;
-    in property <string> engine-warning;
-    in property <bool> engine-warning-download;
-    in property <int> base-model; // 0 not downloaded, 1 downloading, 2 ready
-    in property <string> welcome-perms;
-    in property <string> welcome-try;
-    in property <[Stat]> stats;
-    in property <string> streak;
-    in property <bool> has-last;
-    in property <string> last-title;
-    in property <string> last-meta;
-    in property <string> last-command;
-    in property <string> last-text;
-    in property <string> last-raw;
+    in-out property <string> idle-line;
+    in-out property <string> working-line;
+    in-out property <string> working-sub;
+    in-out property <string> style-hint;
+    in-out property <string> smart-hint;
+    in-out property <string> needs-llm;
+    in-out property <string> engine-warning;
+    in-out property <bool> engine-warning-download;
+    in-out property <int> base-model; // 0 not downloaded, 1 downloading, 2 ready
+    in-out property <string> welcome-perms;
+    in-out property <string> welcome-try;
+    in-out property <[Stat]> stats;
+    in-out property <string> streak;
+    in-out property <bool> has-last;
+    in-out property <string> last-title;
+    in-out property <string> last-meta;
+    in-out property <string> last-command;
+    in-out property <string> last-text;
+    in-out property <string> last-raw;
 
     // ---- Meetings page ----
-    in property <string> detected-call;
+    in-out property <string> detected-call;
     in-out property <string> meeting-title;
     in-out property <string> live-notes;
-    in property <string> live-title;
-    in property <string> live-clock;
-    in property <bool> live-paused;
-    in property <bool> live-finishing;
-    in property <float> live-level;
-    in property <bool> live-has-system;
-    in property <float> live-system-level;
-    in property <string> live-system-error;
-    in property <string> live-queued;
-    in property <string> live-error;
-    in property <string> live-placeholder;
-    in property <[SegmentRow]> live-segments;
+    in-out property <string> live-title;
+    in-out property <string> live-clock;
+    in-out property <bool> live-paused;
+    in-out property <bool> live-finishing;
+    in-out property <float> live-level;
+    in-out property <bool> live-has-system;
+    in-out property <float> live-system-level;
+    in-out property <string> live-system-error;
+    in-out property <string> live-queued;
+    in-out property <string> live-error;
+    in-out property <string> live-placeholder;
+    in-out property <[SegmentRow]> live-segments;
     in-out property <string> meeting-search;
-    in property <int> meeting-total;
-    in property <[MeetingRow]> meetings;
+    in-out property <int> meeting-total;
+    in-out property <[MeetingRow]> meetings;
     in-out property <string> selected-meeting;
     in-out property <int> detail-template;
-    in property <bool> has-detail;
-    in property <MeetingDetail> detail;
-    in property <[MdLine]> notes-lines;
-    in property <[MdLine]> my-notes-lines;
-    in property <[SegmentRow]> transcript;
-    in property <[ChatRow]> chat;
-    in property <bool> llm-ready;
-    in property <[string]> quick-prompts;
+    in-out property <bool> has-detail;
+    in-out property <MeetingDetail> detail;
+    in-out property <[MdLine]> notes-lines;
+    in-out property <[MdLine]> my-notes-lines;
+    in-out property <[SegmentRow]> transcript;
+    in-out property <[ChatRow]> chat;
+    in-out property <bool> llm-ready;
+    in-out property <[string]> quick-prompts;
 
     // ---- History page ----
     in-out property <string> history-search;
-    in property <int> history-total;
-    in property <[DictationRow]> history;
-    in property <[string]> history-chips;
-    in property <string> history-saved;
+    in-out property <int> history-total;
+    in-out property <[DictationRow]> history;
+    in-out property <[string]> history-chips;
+    in-out property <string> history-saved;
 
     // ---- Models page ----
-    in property <[ChoiceRow]> stt-choices;
-    in property <bool> local-available;
-    in property <[ModelRow]> catalog;
-    in property <[ModelRow]> custom-models;
+    in-out property <[ChoiceRow]> stt-choices;
+    in-out property <bool> local-available;
+    in-out property <[ModelRow]> catalog;
+    in-out property <[ModelRow]> custom-models;
     in-out property <string> custom-repo;
     in-out property <string> custom-file;
-    in property <string> custom-error;
-    in property <[string]> stt-suggestions;
-    in property <bool> stt-key-ok;
-    in property <bool> stt-needs-key;
-    in property <[string]> llm-names;
-    in property <[string]> llm-suggestions;
-    in property <string> llm-note;
-    in property <bool> llm-key-ok;
-    in property <bool> llm-needs-key;
+    in-out property <string> custom-error;
+    in-out property <[string]> stt-suggestions;
+    in-out property <bool> stt-key-ok;
+    in-out property <bool> stt-needs-key;
+    in-out property <[string]> llm-names;
+    in-out property <[string]> llm-suggestions;
+    in-out property <string> llm-note;
+    in-out property <bool> llm-key-ok;
+    in-out property <bool> llm-needs-key;
 
     // ---- Settings page ----
-    in property <[ShortcutRow]> shortcuts;
-    in property <[RuleRow]> rules;
-    in property <[SnippetRow]> snippets;
-    in property <string> data-dir;
-    in property <string> version;
+    in-out property <[ShortcutRow]> shortcuts;
+    in-out property <[RuleRow]> rules;
+    in-out property <[SnippetRow]> snippets;
+    in-out property <string> data-dir;
+    in-out property <string> version;
 
     // ---- Dictation ----
     callback toggle-dictation();

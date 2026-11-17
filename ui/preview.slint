@@ -1,0 +1,159 @@
+// Design previews with sample data, for working on the look without
+// building the app. Not part of the app itself.
+//
+//   slint-viewer --style fluent ui/preview.slint --component PreviewDictate
+//   slint-viewer ... --screenshot shot.png --size 1100x700
+
+import { AppWindow, AppState, Prefs, Page } from "app.slint";
+
+export global Demo {
+    public function fill() {
+        Prefs.onboarded = true;
+        Prefs.polish = true;
+        Prefs.style = 1;
+        Prefs.stt-provider = 0;
+        Prefs.meeting-template = 0;
+        Prefs.auto-stop-secs = 2.5;
+        Prefs.max-minutes = 10;
+        Prefs.chunk-secs = 25;
+        AppState.status-text = "Ready";
+        AppState.status-kind = 3;
+        AppState.dictate-keys = "Ctrl + Shift + Space";
+        AppState.command-keys = "Ctrl + Alt + Space";
+        AppState.stt-label = "On-device Whisper · base.en";
+        AppState.style-names = ["Verbatim", "Clean", "Formal", "Email", "AI prompt", "Commit msg", "Bullets"];
+        AppState.style-hint = "Removes filler words and fixes punctuation. Keeps your voice.";
+        AppState.smart-hint = "The style follows the app you're in (Slack → Clean, Mail → Email, …). Edit in Settings.";
+        AppState.idle-line = "Hold the shortcut, speak, let go.";
+        AppState.templates = ["General", "1:1", "Stand-up", "Customer call", "Interview", "My template"];
+        AppState.template-hints = ["Summary, decisions, action items.", "", "", "", "", "Your own sections."];
+        AppState.languages = ["Detect automatically", "English", "Hindi"];
+        AppState.mics = ["System default", "Headset Microphone"];
+        AppState.stats = [
+            { value: "1,240", label: "words today" },
+            { value: "8,912", label: "this week" },
+            { value: "148", label: "words per minute" },
+            { value: "2.4 h", label: "saved vs typing" },
+        ];
+        AppState.streak = "6-day streak";
+        AppState.has-last = true;
+        AppState.last-title = "Last dictation";
+        AppState.last-meta = "2026-11-17 09:42 · 6.2s · Clean · in Slack";
+        AppState.last-text = "Sounds good, let's ship the onboarding changes on Thursday and do a quick review with Priya before that.";
+        AppState.last-raw = "uh sounds good lets ship the onboarding changes on thursday and do a quick review with priya before that";
+        AppState.history-total = 3;
+        AppState.history-chips = ["3 dictations", "64 words", "~2 min saved vs typing"];
+        AppState.history = [
+            { id: "1", at: "2026-11-17 09:42", text: "Sounds good, let's ship the onboarding changes on Thursday.", raw: "", command: "", has-raw: false, style: "Clean", meta: "6.2s · base.en · Slack" },
+            { id: "2", at: "2026-11-17 09:31", text: "Hi Sam, thanks for the notes. I'll send the revised plan tomorrow morning.", raw: "", command: "", has-raw: false, style: "Email", meta: "8.0s · base.en · Outlook" },
+            { id: "3", at: "2026-11-16 18:05", text: "Refactor the settings sync so Prefs changes are saved once per edit.", raw: "", command: "make this a commit message", has-raw: false, style: "Clean", meta: "4.1s · base.en · Terminal" },
+        ];
+        AppState.meeting-total = 2;
+        AppState.meetings = [
+            { id: "a", title: "Pricing sync with Acme", sub: "Mon 17 Nov, 09:00 · 32 min", has-notes: true },
+            { id: "b", title: "Design review", sub: "Fri 14 Nov, 15:30 · 48 min", has-notes: false },
+        ];
+        AppState.selected-meeting = "a";
+        AppState.has-detail = true;
+        AppState.llm-ready = true;
+        AppState.detail = {
+            id: "a", title: "Pricing sync with Acme", meta: "Mon 17 Nov, 09:00 · 32 min · 4,120 words · base.en",
+            has-notes: true, template-label: "General", template-index: 0, has-recording: true,
+            retranscribe-hint: "Re-transcribe runs the recording through On-device Whisper again.",
+            busy: false, asking: false, my-notes: "", has-chat: false,
+        };
+        AppState.notes-lines = [
+            { kind: 2, marker: "", text: "Summary", indent: 0 },
+            { kind: 8, marker: "", text: "Acme wants annual billing with a 10% discount and SSO before rollout.", indent: 0 },
+            { kind: 2, marker: "", text: "Action items", indent: 0 },
+            { kind: 5, marker: "☐", text: "Send revised quote — Kaushik", indent: 0 },
+            { kind: 5, marker: "☐", text: "Confirm SSO timeline — Sam", indent: 0 },
+        ];
+        AppState.stt-choices = [
+            { title: "On-device Whisper", body: "Private and free. Runs on your computer, works offline.", is-private: true },
+            { title: "OpenAI", body: "gpt-4o-transcribe and Whisper. Bring your OpenAI key.", is-private: false },
+            { title: "Groq", body: "Whisper large-v3 at very high speed. Generous free tier.", is-private: false },
+            { title: "OpenRouter", body: "One key, many audio-capable models.", is-private: false },
+            { title: "Hugging Face", body: "Any speech model hosted on Hugging Face.", is-private: false },
+            { title: "Custom server", body: "Any OpenAI-compatible transcription server.", is-private: false },
+            { title: "Phonon (local)", body: "Small, fast, very accurate English. Runs via fermion serve.", is-private: false },
+        ];
+        AppState.local-available = true;
+        AppState.catalog = [
+            { file: "t", name: "Tiny (English)", info: "75 MB download · ~0.3 GB RAM · Instant, rough.", english: true, in-use: false, downloaded: false, downloading: false, progress: 0, failed: false, can-retry: true, can-download: true },
+            { file: "b", name: "Base (English)", info: "142 MB download · ~0.4 GB RAM · Good everyday choice.", english: true, in-use: true, downloaded: true, downloading: false, progress: 0, failed: false, can-retry: true, can-download: true },
+            { file: "s", name: "Small (English)", info: "466 MB download · ~0.9 GB RAM · More accurate.", english: true, in-use: false, downloaded: false, downloading: true, progress: 0.42, failed: false, can-retry: true, can-download: true },
+        ];
+        AppState.llm-names = ["OpenRouter", "OpenAI", "Groq", "Ollama (local)", "Custom server"];
+        AppState.llm-suggestions = ["google/gemini-2.5-flash", "openai/gpt-4o-mini"];
+        AppState.llm-note = "One key for hundreds of models.";
+        AppState.llm-needs-key = true;
+        AppState.shortcuts = [
+            { label: "Dictate", text: "Ctrl+Shift+Space", hint: "", pretty: "Ctrl + Shift + Space", message: "Talk, and the text appears where you're typing.", message-kind: 0 },
+            { label: "Voice command", text: "Ctrl+Alt+Space", hint: "", pretty: "Ctrl + Alt + Space", message: "Edit selected text by voice.", message-kind: 0 },
+            { label: "Paste last", text: "Ctrl+Alt+V", hint: "", pretty: "Ctrl + Alt + V", message: "Paste your last dictation again.", message-kind: 0 },
+        ];
+        AppState.rules = [{ app: "slack", style: 1 }, { app: "outlook", style: 3 }];
+        AppState.data-dir = "C:\\Users\\you\\AppData\\Roaming\\Utter";
+        AppState.version = "0.1.4";
+    }
+}
+
+export component PreviewDictate inherits AppWindow {
+    init => {
+        Demo.fill();
+        AppState.page = Page.dictate;
+    }
+}
+
+export component PreviewWelcome inherits AppWindow {
+    init => {
+        Demo.fill();
+        Prefs.onboarded = false;
+        AppState.has-last = false;
+        AppState.stats = [];
+        AppState.welcome-perms = "Windows asks for the microphone the first time you record. Allow it.";
+        AppState.welcome-try = "Click into any text box, hold Ctrl + Shift + Space, speak and let go.";
+        AppState.page = Page.dictate;
+    }
+}
+
+export component PreviewRecording inherits AppWindow {
+    init => {
+        Demo.fill();
+        AppState.phase = 1;
+        AppState.level = 0.5;
+        AppState.rec-clock = "0:07";
+        AppState.status-text = "Listening…";
+        AppState.status-kind = 2;
+        AppState.page = Page.dictate;
+    }
+}
+
+export component PreviewMeetings inherits AppWindow {
+    init => {
+        Demo.fill();
+        AppState.page = Page.meetings;
+    }
+}
+
+export component PreviewHistory inherits AppWindow {
+    init => {
+        Demo.fill();
+        AppState.page = Page.history;
+    }
+}
+
+export component PreviewModels inherits AppWindow {
+    init => {
+        Demo.fill();
+        AppState.page = Page.models;
+    }
+}
+
+export component PreviewSettings inherits AppWindow {
+    init => {
+        Demo.fill();
+        AppState.page = Page.settings;
+    }
+}

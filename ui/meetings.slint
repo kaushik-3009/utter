@@ -1,8 +1,8 @@
 // Meetings: record, jot your own notes alongside the live transcript, then
 // read AI notes that blend both, and ask questions about the meeting.
 
-import { ScrollView, LineEdit, TextEdit, CheckBox, ComboBox, Spinner } from "std-widgets.slint";
-import { Theme, Card, PageHeader, SectionLabel, Muted, Btn, Pill, Chip, Dot, EmptyState, LevelBars } from "theme.slint";
+import { ScrollView, LineEdit, TextEdit, ComboBox, Spinner } from "std-widgets.slint";
+import { Theme, Card, PageHeader, SectionLabel, Muted, Btn, Pill, Chip, Dot, EmptyState, LevelBars, Toggle } from "theme.slint";
 import { AppState, Prefs, Page, SegmentRow, MdLine } from "state.slint";
 import { Markdown } from "markdown.slint";
 
@@ -20,7 +20,7 @@ component TranscriptLine inherits HorizontalLayout {
     if root.seg.speaker != "": Text {
         text: root.seg.speaker;
         font-size: 12.5px;
-        font-weight: 700;
+        font-weight: 500;
         color: root.seg.me ? Theme.accent : Theme.accent-2;
         horizontal-stretch: 0;
     }
@@ -33,8 +33,8 @@ component TranscriptLine inherits HorizontalLayout {
 }
 
 component CallBanner inherits Rectangle {
-    background: Theme.soft(Theme.accent);
-    border-color: Theme.accent.with-alpha(0.6);
+    background: Theme.card;
+    border-color: Theme.border;
     border-width: 1px;
     border-radius: 12px;
     HorizontalLayout {
@@ -45,7 +45,7 @@ component CallBanner inherits Rectangle {
         spacing: 10px;
         Text {
             text: "You're on a " + AppState.detected-call + " call. Take notes?";
-            font-weight: 700;
+            font-weight: 500;
             color: Theme.text;
             vertical-alignment: center;
         }
@@ -78,7 +78,7 @@ component StartCard inherits Card {
         }
 
         Btn {
-            text: "●  Start recording";
+            text: "Start recording";
             kind: 1;
             clicked => {
                 AppState.live-notes = "";
@@ -105,7 +105,7 @@ component StartCard inherits Card {
             }
         }
 
-        CheckBox {
+        Toggle {
             text: "Record the other people too";
             checked <=> Prefs.meeting-system-audio;
             toggled => {
@@ -139,8 +139,9 @@ component LiveCard inherits Card {
 
         Text {
             text: AppState.live-title;
-            font-size: 17px;
-            font-weight: 700;
+            font-family: Theme.serif;
+            font-size: 21px;
+            font-weight: 400;
             color: Theme.text;
             vertical-alignment: center;
             overflow: elide;
@@ -172,14 +173,14 @@ component LiveCard inherits Card {
             vertical-alignment: center;
         }
         if !AppState.live-finishing: Btn {
-            text: AppState.live-paused ? "▶  Resume" : "❚❚  Pause";
+            text: AppState.live-paused ? "Resume" : "Pause";
             kind: 2;
             clicked => {
                 AppState.pause-meeting();
             }
         }
         if !AppState.live-finishing: Btn {
-            text: "■  Stop & save";
+            text: "Stop & save";
             kind: 3;
             clicked => {
                 AppState.stop-meeting();
@@ -240,7 +241,7 @@ component LiveCard inherits Card {
             spacing: 6px;
             horizontal-stretch: 1;
             SectionLabel {
-                text: "MY NOTES";
+                text: "My notes";
             }
 
             TextEdit {
@@ -255,7 +256,7 @@ component LiveCard inherits Card {
             spacing: 6px;
             horizontal-stretch: 1;
             SectionLabel {
-                text: "LIVE TRANSCRIPT";
+                text: "Live transcript";
             }
 
             Rectangle {
@@ -291,10 +292,8 @@ component MeetingRowView inherits Rectangle {
     in property <bool> selected;
     callback clicked;
 
-    background: root.selected ? Theme.soft(Theme.accent) : (ta.has-hover ? Theme.card-hi : Theme.card);
-    border-color: root.selected ? Theme.accent.with-alpha(0.7) : Theme.border;
-    border-width: 1px;
-    border-radius: 12px;
+    background: root.selected ? #e8e8e5 : (ta.has-hover ? Theme.hover : transparent);
+    border-radius: 8px;
     VerticalLayout {
         padding-left: 14px;
         padding-right: 14px;
@@ -303,13 +302,13 @@ component MeetingRowView inherits Rectangle {
         spacing: 2px;
         Text {
             text: root.title;
-            font-weight: 700;
+            font-weight: 500;
             color: Theme.text;
             overflow: elide;
         }
 
         Text {
-            text: root.sub + (root.has-notes ? "  ·  ✨ notes" : "");
+            text: root.sub + (root.has-notes ? "  ·  notes" : "");
             font-size: 12px;
             color: Theme.muted;
             overflow: elide;
@@ -335,8 +334,8 @@ component ChatBubble inherits HorizontalLayout {
     }
     Rectangle {
         horizontal-stretch: 1;
-        background: root.mine ? Theme.soft(Theme.accent) : Theme.card;
-        border-color: root.mine ? Theme.accent.with-alpha(0.5) : Theme.border;
+        background: root.mine ? #ececea : Theme.card;
+        border-color: root.mine ? #ececea : Theme.border;
         border-width: 1px;
         border-radius: 12px;
         VerticalLayout {
@@ -402,7 +401,7 @@ export component MeetingsPage inherits VerticalLayout {
 
     PageHeader {
         title: "Meetings";
-        subtitle: "Record a call, jot your own notes, and get a clean write-up with action items.";
+        subtitle: "Record a call, jot down what matters, and get notes that build on yours.";
     }
 
     if AppState.detected-call != "": CallBanner { }
@@ -467,8 +466,9 @@ export component MeetingsPage inherits VerticalLayout {
                     spacing: 10px;
                     Text {
                         text: AppState.detail.title;
-                        font-size: 20px;
-                        font-weight: 700;
+                        font-family: Theme.serif;
+                        font-size: 28px;
+                        font-weight: 400;
                         color: Theme.text;
                         overflow: elide;
                         vertical-alignment: center;
@@ -548,7 +548,7 @@ export component MeetingsPage inherits VerticalLayout {
                     }
 
                     Pill {
-                        text: "Ask ✨";
+                        text: "Ask";
                         selected: root.tab == 3;
                         clicked => {
                             root.tab = 3;
@@ -567,7 +567,7 @@ export component MeetingsPage inherits VerticalLayout {
                             AppState.copy-transcript(AppState.detail.id, root.timestamps);
                         }
                     }
-                    if root.tab == 2: CheckBox {
+                    if root.tab == 2: Toggle {
                         text: "Timestamps";
                         checked <=> root.timestamps;
                     }
@@ -600,7 +600,7 @@ export component MeetingsPage inherits VerticalLayout {
                         vertical-alignment: center;
                     }
                     if !AppState.detail.busy && AppState.llm-ready: Btn {
-                        text: AppState.detail.has-notes ? "✨ Rewrite notes" : "✨ Write notes";
+                        text: AppState.detail.has-notes ? "Rewrite notes" : "Write notes";
                         kind: 2;
                         clicked => {
                             AppState.write-notes(AppState.detail.id);
@@ -616,7 +616,7 @@ export component MeetingsPage inherits VerticalLayout {
                         }
                     }
                     if !AppState.detail.busy && AppState.detail.has-recording: Btn {
-                        text: "↻ Re-transcribe";
+                        text: "Re-transcribe";
                         kind: 2;
                         clicked => {
                             AppState.retranscribe(AppState.detail.id);
@@ -732,7 +732,7 @@ export component MeetingsPage inherits VerticalLayout {
                         if root.tab == 1 && !root.editing-notes: HorizontalLayout {
                             alignment: start;
                             Btn {
-                                text: "✎ Edit my notes";
+                                text: "Edit my notes";
                                 clicked => {
                                     root.notes-edit = AppState.detail.my-notes;
                                     root.editing-notes = true;

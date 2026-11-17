@@ -1,10 +1,10 @@
 // Shortcut, microphone, output, vocabulary, API keys, meetings.
 
-import { ScrollView, LineEdit, TextEdit, CheckBox, ComboBox, Slider } from "std-widgets.slint";
-import { Theme, Card, CardTitle, Column, PageHeader, Muted, Btn, Pill, Kbd, Link } from "theme.slint";
+import { ScrollView, LineEdit, TextEdit, ComboBox, Slider } from "std-widgets.slint";
+import { Theme, Card, Column, PageHeader, Muted, Btn, Pill, Kbd, Link, Toggle } from "theme.slint";
 import { AppState, Prefs, ShortcutRow } from "state.slint";
 
-component Check inherits CheckBox {
+component Check inherits Toggle {
     toggled => {
         Prefs.changed();
     }
@@ -83,14 +83,15 @@ component KeyRow inherits HorizontalLayout {
     }
 
     if root.value == "" && root.url != "": Link {
-        text: "Get a key ↗";
+        text: "Get a key";
         vertical-alignment: center;
         clicked => {
             AppState.open-url("https://" + root.url);
         }
     }
     if root.value != "": Text {
-        text: "✓";
+        text: "Saved";
+        font-size: 12.5px;
         color: Theme.green;
         vertical-alignment: center;
     }
@@ -104,7 +105,8 @@ export component SettingsPage inherits ScrollView {
     property <string> new-text;
 
     Column {
-        gap: 14px;
+        gap: 0px;
+        max: 800px;
 
         PageHeader {
             title: "Settings";
@@ -113,10 +115,8 @@ export component SettingsPage inherits ScrollView {
 
         // ---- Shortcuts ----
         Card {
-            CardTitle {
-                title: "Shortcuts";
-                subtitle: "Work system-wide, whatever app is in front. Leave one empty to turn it off.";
-            }
+            title: "Shortcuts";
+            subtitle: "Work system-wide, whatever app is in front. Leave one empty to turn it off.";
 
             for s[i] in AppState.shortcuts: ShortcutEditor {
                 index: i;
@@ -165,9 +165,7 @@ export component SettingsPage inherits ScrollView {
 
         // ---- Recording ----
         Card {
-            CardTitle {
-                title: "Recording";
-            }
+            title: "Recording";
 
             HorizontalLayout {
                 spacing: 10px;
@@ -242,10 +240,8 @@ export component SettingsPage inherits ScrollView {
 
         // ---- Smart formatting ----
         Card {
-            CardTitle {
-                title: "Smart formatting";
-                subtitle: "Utter adapts to what you're doing.";
-            }
+            title: "Smart formatting";
+            subtitle: "Utter adapts to what you're doing.";
 
             Check {
                 text: "Spoken edits: “new line”, “new paragraph”, “scratch that”";
@@ -296,7 +292,7 @@ export component SettingsPage inherits ScrollView {
                     }
 
                     Btn {
-                        text: "✕";
+                        text: "Remove";
                         clicked => {
                             AppState.remove-rule(i);
                         }
@@ -336,10 +332,8 @@ export component SettingsPage inherits ScrollView {
 
         // ---- Snippets ----
         Card {
-            CardTitle {
-                title: "Snippets";
-                subtitle: "Say a phrase, get saved text. Great for links, addresses and sign-offs.";
-            }
+            title: "Snippets";
+            subtitle: "Say a phrase, get saved text. Great for links, addresses and sign-offs.";
 
             for s[i] in AppState.snippets: HorizontalLayout {
                 spacing: 10px;
@@ -365,7 +359,7 @@ export component SettingsPage inherits ScrollView {
                 }
 
                 Btn {
-                    text: "✕";
+                    text: "Remove";
                     clicked => {
                         AppState.remove-snippet(i);
                     }
@@ -410,9 +404,7 @@ export component SettingsPage inherits ScrollView {
 
         // ---- Microphone & language ----
         Card {
-            CardTitle {
-                title: "Microphone & language";
-            }
+            title: "Microphone & language";
 
             HorizontalLayout {
                 spacing: 10px;
@@ -427,7 +419,7 @@ export component SettingsPage inherits ScrollView {
                 }
 
                 Btn {
-                    text: "↻ Refresh";
+                    text: "Refresh";
                     clicked => {
                         AppState.refresh-mics();
                     }
@@ -453,9 +445,7 @@ export component SettingsPage inherits ScrollView {
 
         // ---- Output ----
         Card {
-            CardTitle {
-                title: "When you finish talking";
-            }
+            title: "When you finish talking";
 
             HorizontalLayout {
                 spacing: 8px;
@@ -511,10 +501,8 @@ export component SettingsPage inherits ScrollView {
 
         // ---- Vocabulary ----
         Card {
-            CardTitle {
-                title: "Your vocabulary";
-                subtitle: "Names, products and jargon Utter should spell right.";
-            }
+            title: "Your vocabulary";
+            subtitle: "Names, products and jargon Utter should spell right.";
 
             TextEdit {
                 height: 80px;
@@ -532,18 +520,11 @@ export component SettingsPage inherits ScrollView {
 
         // ---- Keys ----
         Card {
-            HorizontalLayout {
-                CardTitle {
-                    title: "API keys";
-                    subtitle: "Only needed for cloud engines. Bring your own; Utter has no servers.";
-                }
-
-                Rectangle { }
-
-                CheckBox {
-                    text: "Show";
-                    checked <=> root.reveal-keys;
-                }
+            title: "API keys";
+            subtitle: "Only for cloud engines. Bring your own; Utter has no servers.";
+            Toggle {
+                text: "Show the keys";
+                checked <=> root.reveal-keys;
             }
 
             KeyRow {
@@ -596,9 +577,7 @@ export component SettingsPage inherits ScrollView {
 
         // ---- Meetings ----
         Card {
-            CardTitle {
-                title: "Meetings";
-            }
+            title: "Meetings";
 
             Check {
                 text: "Keep the audio recording (lets you re-transcribe later)";
@@ -695,9 +674,7 @@ export component SettingsPage inherits ScrollView {
 
         // ---- App ----
         Card {
-            CardTitle {
-                title: "App";
-            }
+            title: "App";
 
             Check {
                 text: "Keep running in the tray / menu bar when I close the window";
@@ -716,10 +693,8 @@ export component SettingsPage inherits ScrollView {
 
         // ---- Data ----
         Card {
-            CardTitle {
-                title: "Your data";
-                subtitle: "Everything stays on this computer unless you pick a cloud engine.";
-            }
+            title: "Your data";
+            subtitle: "Everything stays on this computer unless you pick a cloud engine.";
 
             HorizontalLayout {
                 spacing: 10px;

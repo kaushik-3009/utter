@@ -5,46 +5,55 @@ import { ScrollView, LineEdit, ProgressIndicator } from "std-widgets.slint";
 import { Theme, Card, Column, PageHeader, SectionLabel, Muted, Btn, Pill, Chip } from "theme.slint";
 import { AppState, Prefs, Page, ModelRow } from "state.slint";
 
-component ChoiceCard inherits Rectangle {
+/// One engine in the list: a radio, its name, and a line about it.
+component ChoiceRow inherits Rectangle {
     in property <string> title;
     in property <string> body;
     in property <bool> selected;
     in property <bool> is-private;
     callback clicked;
 
-    background: root.selected ? Theme.soft(Theme.accent) : (ta.has-hover ? Theme.card-hi : Theme.card);
-    border-color: root.selected ? Theme.accent : Theme.border;
-    border-width: 1px;
-    border-radius: 12px;
-    min-height: 82px;
-    VerticalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
-        padding-top: 12px;
-        padding-bottom: 12px;
-        spacing: 4px;
-        alignment: start;
-        HorizontalLayout {
-            spacing: 8px;
-            Text {
-                text: root.title;
-                font-weight: 700;
-                color: Theme.text;
-                vertical-alignment: center;
+    HorizontalLayout {
+        padding-top: 9px;
+        padding-bottom: 9px;
+        spacing: 12px;
+        VerticalLayout {
+            padding-top: 3px;
+            alignment: start;
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                border-radius: 7px;
+                border-width: root.selected ? 4px : 1.5px;
+                border-color: root.selected ? Theme.accent : (ta.has-hover ? Theme.muted : #b9ae9d);
             }
-
-            if root.is-private: Chip {
-                text: "Private";
-                tint: Theme.green;
-            }
-            Rectangle { }
         }
 
-        Text {
-            text: root.body;
-            font-size: 12.5px;
-            color: Theme.muted;
-            wrap: word-wrap;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Text {
+                    text: root.title;
+                    font-weight: 500;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+
+                if root.is-private: Chip {
+                    text: "Private";
+                    tint: Theme.green;
+                }
+            }
+
+            Text {
+                text: root.body;
+                font-size: 12.5px;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
         }
     }
 
@@ -98,7 +107,7 @@ component ModelActions inherits HorizontalLayout {
         }
     }
     if !root.m.downloading && !root.m.failed && !root.m.downloaded && root.m.can-download: Btn {
-        text: "⬇  Download";
+        text: "Download";
         kind: 2;
         clicked => {
             AppState.download-model(root.m.file);
@@ -112,7 +121,7 @@ component KeyStatus inherits HorizontalLayout {
     spacing: 8px;
     alignment: start;
     Chip {
-        text: !root.needs-key ? "No key needed" : (root.has-key ? "✓ API key added" : "API key missing");
+        text: !root.needs-key ? "No key needed" : (root.has-key ? "API key added" : "API key missing");
         tint: !root.needs-key || root.has-key ? Theme.green : Theme.amber;
     }
 
@@ -172,7 +181,7 @@ component LocalModels inherits VerticalLayout {
             Text {
                 text: "Whisper models";
                 font-size: 16px;
-                font-weight: 700;
+                font-weight: 500;
                 color: Theme.text;
                 vertical-alignment: center;
             }
@@ -199,8 +208,8 @@ component LocalModels inherits VerticalLayout {
         }
 
         for m in AppState.catalog: Rectangle {
-            background: m.in-use ? Theme.soft(Theme.accent) : Theme.field;
-            border-color: m.in-use ? Theme.accent.with-alpha(0.7) : Theme.border;
+            background: Theme.card;
+            border-color: m.in-use ? Theme.ink : Theme.border;
             border-width: 1px;
             border-radius: 12px;
             HorizontalLayout {
@@ -216,7 +225,7 @@ component LocalModels inherits VerticalLayout {
                         spacing: 8px;
                         Text {
                             text: m.name;
-                            font-weight: 700;
+                            font-weight: 500;
                             color: Theme.text;
                             vertical-alignment: center;
                         }
@@ -252,7 +261,7 @@ component LocalModels inherits VerticalLayout {
         Text {
             text: "Any GGML Whisper model from Hugging Face";
             font-size: 16px;
-            font-weight: 700;
+            font-weight: 500;
             color: Theme.text;
         }
 
@@ -329,7 +338,7 @@ component CloudStt inherits Card {
     Text {
         text: (AppState.stt-choices.length > Prefs.stt-provider ? AppState.stt-choices[Prefs.stt-provider].title : "") + " settings";
         font-size: 16px;
-        font-weight: 700;
+        font-weight: 500;
         color: Theme.text;
     }
 
@@ -436,27 +445,24 @@ export component ModelsPage inherits ScrollView {
         gap: 14px;
 
         PageHeader {
-            title: "Models";
-            subtitle: "Run Whisper privately on this computer, or bring your own key for a cloud model.";
+            title: "Speech & AI";
+            subtitle: "What hears you, and what tidies your words. Everything stays on this computer unless you pick a cloud service.";
         }
 
         SectionLabel {
-            text: "SPEECH TO TEXT";
+            text: "Hearing · turns your voice into text";
         }
 
-        // Rows of three cards.
-        for r in 3: HorizontalLayout {
-            spacing: 10px;
-            for c in 3: ChoiceCard {
-                property <int> idx: r * 3 + c;
-                horizontal-stretch: 1;
-                visible: AppState.stt-choices.length > self.idx;
-                title: AppState.stt-choices.length > self.idx ? AppState.stt-choices[self.idx].title : "";
-                body: AppState.stt-choices.length > self.idx ? AppState.stt-choices[self.idx].body : "";
-                is-private: AppState.stt-choices.length > self.idx && AppState.stt-choices[self.idx].is-private;
-                selected: Prefs.stt-provider == self.idx;
+        VerticalLayout {
+            spacing: 0px;
+            padding-bottom: 8px;
+            for c[i] in AppState.stt-choices: ChoiceRow {
+                title: c.title;
+                body: c.body;
+                is-private: c.is-private;
+                selected: Prefs.stt-provider == i;
                 clicked => {
-                    AppState.pick-stt(self.idx);
+                    AppState.pick-stt(i);
                 }
             }
         }
@@ -479,7 +485,7 @@ export component ModelsPage inherits ScrollView {
         }
 
         SectionLabel {
-            text: "AI WRITING · POLISH & MEETING NOTES";
+            text: "Writing · tidies dictation and writes meeting notes";
         }
 
         LlmSetup { }

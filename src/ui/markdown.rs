@@ -20,9 +20,9 @@ pub fn lines(md: &str) -> Vec<MdLine> {
             (1, String::new(), h)
         } else if let Some((done, text)) = checkbox(trimmed) {
             if done {
-                (6, "☑".into(), text)
+                (6, String::new(), text)
             } else {
-                (5, "☐".into(), text)
+                (5, String::new(), text)
             }
         } else if let Some(text) = trimmed
             .strip_prefix("- ")

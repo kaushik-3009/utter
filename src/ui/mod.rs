@@ -55,16 +55,16 @@ fn overlay_attributes(attrs: winit::window::WindowAttributes) -> winit::window::
     attrs
 }
 
-/// The main window: a dark title bar that matches the sidebar.
+/// The main window: a light title bar that blends into the app.
 fn main_attributes(attrs: winit::window::WindowAttributes) -> winit::window::WindowAttributes {
-    let attrs = attrs.with_theme(Some(winit::window::Theme::Dark));
+    let attrs = attrs.with_theme(Some(winit::window::Theme::Light));
     #[cfg(target_os = "windows")]
     let attrs = {
         use winit::platform::windows::{Color, WindowAttributesExtWindows};
         attrs
-            .with_title_background_color(Some(Color::from_rgb(15, 16, 21)))
-            .with_title_text_color(Color::from_rgb(236, 237, 243))
-            .with_border_color(Some(Color::from_rgb(34, 37, 46)))
+            .with_title_background_color(Some(Color::from_rgb(244, 244, 242)))
+            .with_title_text_color(Color::from_rgb(29, 29, 31))
+            .with_border_color(Some(Color::from_rgb(227, 227, 224)))
     };
     attrs
 }

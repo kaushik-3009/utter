@@ -32,7 +32,7 @@ export component HistoryPage inherits VerticalLayout {
 
         for c[i] in AppState.history-chips: Chip {
             text: c;
-            tint: i == 0 ? Theme.accent : (i == 1 ? Theme.accent-2 : Theme.green);
+            tint: Theme.muted;
         }
 
         Rectangle { }

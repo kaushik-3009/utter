@@ -6,27 +6,43 @@ import { MdLine } from "state.slint";
 
 export component Markdown inherits VerticalLayout {
     in property <[MdLine]> lines;
-    spacing: 3px;
+    spacing: 4px;
     alignment: start;
 
     for l in root.lines: HorizontalLayout {
-        padding-left: (l.kind >= 4 && l.kind <= 7) ? (l.indent + 4) * 1px : 0px;
-        padding-top: l.kind == 2 ? 10px : (l.kind == 1 ? 6px : (l.kind == 3 ? 4px : 0px));
-        spacing: 6px;
+        padding-left: (l.kind >= 4 && l.kind <= 7) ? (l.indent + 2) * 1px : 0px;
+        padding-top: l.kind == 2 ? 12px : (l.kind == 1 ? 8px : (l.kind == 3 ? 6px : 0px));
+        spacing: 8px;
 
-        if (l.kind >= 4 && l.kind <= 7): Text {
+        // Bullets and numbers.
+        if l.kind == 4 || l.kind == 7: Text {
             text: l.marker;
-            color: l.kind == 6 ? Theme.green : (l.kind == 5 ? Theme.accent-2 : (l.kind == 7 ? Theme.muted : Theme.accent));
+            color: Theme.faint;
             horizontal-stretch: 0;
+        }
+
+        // Tasks: a small square, filled when done.
+        if l.kind == 5 || l.kind == 6: VerticalLayout {
+            padding-top: 4px;
+            alignment: start;
+            Rectangle {
+                width: 12px;
+                height: 12px;
+                border-radius: 3px;
+                border-width: 1.5px;
+                border-color: l.kind == 6 ? Theme.green : Theme.faint;
+                background: l.kind == 6 ? Theme.green : transparent;
+            }
         }
 
         Text {
             text: l.text;
             wrap: word-wrap;
             horizontal-stretch: 1;
-            font-size: l.kind == 1 ? 20px : (l.kind == 2 ? 16.5px : (l.kind == 3 ? 14.5px : (l.kind == 0 ? 4px : 14.5px)));
-            font-weight: l.kind >= 1 && l.kind <= 3 ? 700 : 400;
-            color: l.kind == 2 ? Theme.accent : Theme.text;
+            font-family: l.kind >= 1 && l.kind <= 3 ? Theme.serif : Theme.sans;
+            font-size: l.kind == 1 ? 22px : (l.kind == 2 ? 20px : (l.kind == 3 ? 17px : (l.kind == 0 ? 4px : 14px)));
+            font-weight: 400;
+            color: l.kind == 6 ? Theme.muted : Theme.text;
         }
     }
 }
