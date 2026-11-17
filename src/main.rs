@@ -27,6 +27,7 @@ mod llm;
 mod models;
 mod net;
 mod output;
+mod secrets;
 mod storage;
 mod templates;
 mod textproc;

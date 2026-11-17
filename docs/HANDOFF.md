@@ -2,6 +2,42 @@
 
 *Last updated 2026-11-17. Read this before picking up the work on another machine or in a new Claude session.*
 
+## Tomorrow: build and test (written 2026-11-17)
+
+GitHub Actions is blocked by a billing / spending-limit problem on the account, so nothing after the v0.1.4 tag has been compiled. Rust (stable, MSVC) is installed on the Windows PC in `~/.cargo/bin`, and the MSVC Build Tools were already there. **CMake** (needed by whisper.cpp) is installed in `C:\Program Files\CMake\bin`; open a new terminal so it's on the PATH.
+
+Never compiled yet:
+- Commit `e5ca443`: shortcut fallback (the old one keeps working if a new one fails), modifier keys released before paste/copy, warnings written to `utter.log`, per-app tone hint grouped by style, cream title bar, app icon (`winresource` build dependency, `ui/icons/app.ico`, `.icns` made in `scripts/bundle-macos.sh`).
+- Uncommitted:
+  - Start / stop / error chimes on Windows (`src/output.rs`, `PlaySoundW` from winmm).
+  - Call detection for Teams, Meet (any browser), Slack, Discord and Webex through the Windows microphone-privacy registry (`src/detect.rs`, `src/engine.rs`).
+  - API keys stored in Windows Credential Manager / macOS Keychain (`src/secrets.rs`, `src/config.rs`, the `keyring` crate). Keys already in `settings.json` move over on first start.
+
+Run these in a terminal opened after the installs:
+
+```powershell
+cargo fmt --check
+```
+
+```powershell
+cargo test --no-default-features
+```
+
+```powershell
+cargo clippy --no-default-features -- -D warnings -A clippy::too_many_arguments
+```
+
+```powershell
+cargo run --release
+```
+
+Then check by hand:
+- The window, taskbar and `Utter.exe` show the new "u." icon.
+- With the sound setting on, the start and stop chimes play.
+- Join a Teams or Google Meet call: within a few seconds Utter offers to take notes.
+- Add a key in Settings: it shows in Credential Manager (Windows Credentials, "Utter") and is blank in `%APPDATA%` → `Utter` → `settings.json`.
+- Set a shortcut another app already owns: the error says the old shortcut still works, and it does.
+
 ## Where things stand
 
 - **What it is:** Utter is a cross-platform (macOS and Windows) desktop app written in Rust. The interface is built with **Slint 1.18** (it was egui until 2026-11-17). It combines Wispr Flow-style dictation with Granola-style meeting notes. See the [README](../README.md) for the feature list and the code tour.
@@ -105,8 +141,8 @@ UI ◄── Arc<Mutex<Shared>>  (status, history, meetings, toasts, levels)
 
 ## Ideas after it works
 
-- Store keys in the Keychain or Windows Credential Manager.
-- Calendar integration, and call detection for Meet and Teams.
+- Calendar integration. (Keys in the Keychain / Credential Manager and Meet/Teams call detection are written; see "Tomorrow" above.)
+- Call detection for Meet and Teams on macOS (Windows only for now).
 - Speaker diarization.
 - Streaming transcription.
 - A personal dictionary.

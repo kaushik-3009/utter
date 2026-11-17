@@ -14,6 +14,8 @@ dirs = "7.0.0"
 enigo = "0.6.1"
 global-hotkey = "0.10.0"
 hound = "3.5.1"
+# API keys in Windows Credential Manager / the macOS Keychain (see src/secrets.rs).
+keyring = { version = "3", features = ["windows-native", "apple-native"] }
 open = "5.4.5"
 parking_lot = "0.13.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "multipart", "native-tls"] }

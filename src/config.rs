@@ -1,8 +1,8 @@
 //! Settings: what the user chose, saved as JSON in the app's data folder.
 //!
-//! API keys live in the same file. On macOS/Linux the file is made readable
-//! only by the current user (chmod 600). Moving keys into the OS keychain is
-//! a good follow-up once the app works end to end.
+//! API keys are kept in the OS password store (Windows Credential Manager or
+//! the macOS Keychain, see `secrets.rs`). If that isn't available they stay in
+//! this file, which on macOS/Linux is readable only by the current user.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -334,7 +334,7 @@ pub struct Settings {
     pub custom_template: String,
     /// Also record what you hear (the other people on a call) as "Them".
     pub meeting_system_audio: bool,
-    /// Notice when a Zoom call starts and offer to take notes.
+    /// Notice when a call starts (Zoom, Teams, browser calls…) and offer to take notes.
     pub detect_meetings: bool,
 
     // Smart dictation
@@ -455,7 +455,7 @@ impl Settings {
     }
 
     pub fn load() -> Self {
-        match std::fs::read_to_string(settings_path()) {
+        let mut settings = match std::fs::read_to_string(settings_path()) {
             Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
                 crate::output::warn(format!(
                     "settings.json could not be read ({e}); using defaults"
@@ -463,12 +463,27 @@ impl Settings {
                 Settings::default()
             }),
             Err(_) => Settings::default(),
+        };
+        // Keys still written in settings.json (older versions) move to the
+        // password store on this save; the rest come from the store.
+        let had_plain_keys = settings.keys != ApiKeys::default();
+        crate::secrets::fill_from_store(&mut settings.keys);
+        if had_plain_keys {
+            let _ = settings.save();
         }
+        settings
     }
 
     pub fn save(&self) -> Result<(), String> {
         let path = settings_path();
-        let json = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
+        let json = if crate::secrets::save_to_store(&self.keys) {
+            let mut on_disk = self.clone();
+            on_disk.keys = ApiKeys::default();
+            serde_json::to_string_pretty(&on_disk)
+        } else {
+            serde_json::to_string_pretty(self)
+        }
+        .map_err(|e| e.to_string())?;
         std::fs::write(&path, json).map_err(|e| format!("Could not save settings: {e}"))?;
         restrict_permissions(&path);
         Ok(())

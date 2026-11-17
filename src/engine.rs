@@ -1090,7 +1090,7 @@ impl Worker {
         }
     }
 
-    /// Polls for calls (Zoom) every few seconds and offers to take notes.
+    /// Polls for calls (Zoom, Teams, browser calls…) every few seconds and offers to take notes.
     fn watch_for_calls(self) {
         let mut in_call = false;
         loop {
@@ -1108,11 +1108,11 @@ impl Worker {
                         self.shared.lock().detected_call = Some(app.to_string());
                         output::notify(
                             "Utter",
-                            &format!("{app} call started. Open Utter to take notes."),
+                            &format!("Looks like a {app} call started. Open Utter to take notes."),
                         );
                         self.toast(
                             ToastKind::Info,
-                            format!("{app} call detected. Start notes from Meetings."),
+                            format!("Looks like a {app} call. Start notes from Meetings."),
                         );
                     }
                 }

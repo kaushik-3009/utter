@@ -98,7 +98,7 @@ pub enum Cue {
     Error,
 }
 
-/// Plays a short system sound without blocking. (macOS only for now.)
+/// Plays a short sound without blocking (macOS system sounds, Windows chimes).
 pub fn play(cue: Cue) {
     #[cfg(target_os = "macos")]
     {
@@ -111,9 +111,65 @@ pub fn play(cue: Cue) {
             .args(["-v", "0.4", file])
             .spawn();
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    windows_sound::play(cue);
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         let _ = cue;
+    }
+}
+
+/// Soft two-note chimes, made once and played with the built-in `PlaySound`.
+#[cfg(target_os = "windows")]
+mod windows_sound {
+    use super::Cue;
+    use std::sync::OnceLock;
+
+    const SND_ASYNC: u32 = 0x0001;
+    const SND_NODEFAULT: u32 = 0x0002;
+    const SND_MEMORY: u32 = 0x0004;
+
+    #[link(name = "winmm")]
+    unsafe extern "system" {
+        fn PlaySoundW(sound: *const u16, module: *mut core::ffi::c_void, flags: u32) -> i32;
+    }
+
+    pub fn play(cue: Cue) {
+        static START: OnceLock<Vec<u8>> = OnceLock::new();
+        static STOP: OnceLock<Vec<u8>> = OnceLock::new();
+        static ERROR: OnceLock<Vec<u8>> = OnceLock::new();
+        let wav = match cue {
+            Cue::Start => START.get_or_init(|| chime(&[660.0, 880.0], 0.07)),
+            Cue::Stop => STOP.get_or_init(|| chime(&[880.0, 660.0], 0.07)),
+            Cue::Error => ERROR.get_or_init(|| chime(&[311.0, 233.0], 0.11)),
+        };
+        if wav.is_empty() {
+            return;
+        }
+        // The buffers live for the whole run, so playing them asynchronously is safe.
+        unsafe {
+            PlaySoundW(
+                wav.as_ptr().cast(),
+                std::ptr::null_mut(),
+                SND_ASYNC | SND_MEMORY | SND_NODEFAULT,
+            );
+        }
+    }
+
+    /// A few short, quiet sine notes with a gentle fade in and out.
+    fn chime(notes: &[f32], secs_each: f32) -> Vec<u8> {
+        let rate = crate::audio::TARGET_RATE as f32;
+        let per_note = (rate * secs_each) as usize;
+        let mut samples = Vec::with_capacity(per_note * notes.len());
+        for &freq in notes {
+            for i in 0..per_note {
+                let t = i as f32 / rate;
+                let pos = i as f32 / per_note as f32;
+                let envelope = (pos * 12.0).min(1.0) * (1.0 - pos).powf(1.5);
+                samples.push((t * freq * std::f32::consts::TAU).sin() * 0.18 * envelope);
+            }
+        }
+        crate::audio::to_wav_bytes(&samples).unwrap_or_default()
     }
 }
 

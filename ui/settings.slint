@@ -568,7 +568,7 @@ export component SettingsPage inherits ScrollView {
             }
 
             Text {
-                text: "Keys are saved in settings.json in Utter's data folder, readable only by your user account, and sent only to the service they belong to.";
+                text: "Keys are kept in Windows Credential Manager (the Keychain on a Mac) and are sent only to the service they belong to.";
                 font-size: 12px;
                 color: Theme.faint;
                 wrap: word-wrap;
@@ -599,7 +599,7 @@ export component SettingsPage inherits ScrollView {
             }
 
             Check {
-                text: "Notice when a Zoom call starts and offer to take notes";
+                text: "Notice when a call starts (Zoom, Teams, Google Meet and more) and offer to take notes";
                 checked <=> Prefs.detect-meetings;
             }
 
