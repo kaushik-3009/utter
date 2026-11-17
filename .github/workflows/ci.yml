@@ -25,11 +25,14 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Format
-        run: cargo fmt --check
+      # Tests first, so compile errors show up even if formatting is off.
       - name: Unit tests (no on-device Whisper, fast)
         run: cargo test --no-default-features
+      - name: Format
+        if: success() || failure()
+        run: cargo fmt --check
       - name: Clippy
+        if: success() || failure()
         run: cargo clippy --no-default-features -- -D warnings -A clippy::too_many_arguments
 
   release:

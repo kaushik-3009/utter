@@ -1,0 +1,152 @@
+// Everything you've dictated, searchable, one click to copy again.
+
+import { ScrollView, LineEdit } from "std-widgets.slint";
+import { Theme, Card, PageHeader, Btn, Chip, EmptyState } from "theme.slint";
+import { AppState } from "state.slint";
+
+export component HistoryPage inherits VerticalLayout {
+    property <bool> confirm-clear;
+    property <string> shown-raw;
+
+    padding-left: 30px;
+    padding-right: 30px;
+    padding-top: 24px;
+    padding-bottom: 24px;
+    spacing: 12px;
+
+    PageHeader {
+        title: "History";
+        subtitle: "Everything you've dictated, kept on this computer only.";
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit {
+            width: 320px;
+            placeholder-text: "Search your dictations";
+            text <=> AppState.history-search;
+            edited => {
+                AppState.history-search-changed();
+            }
+        }
+
+        for c[i] in AppState.history-chips: Chip {
+            text: c;
+            tint: i == 0 ? Theme.accent : (i == 1 ? Theme.accent-2 : Theme.green);
+        }
+
+        Rectangle { }
+
+        if AppState.history-total > 0 && !root.confirm-clear: Btn {
+            text: "Clear history";
+            clicked => {
+                root.confirm-clear = true;
+            }
+        }
+        if root.confirm-clear: Text {
+            text: "Delete all history?";
+            color: Theme.red;
+            vertical-alignment: center;
+        }
+        if root.confirm-clear: Btn {
+            text: "Keep";
+            clicked => {
+                root.confirm-clear = false;
+            }
+        }
+        if root.confirm-clear: Btn {
+            text: "Clear all";
+            kind: 3;
+            clicked => {
+                AppState.clear-history();
+                root.confirm-clear = false;
+            }
+        }
+    }
+
+    if AppState.history-total == 0: Card {
+        EmptyState {
+            title: "Nothing here yet";
+            body: "Your dictations will appear here, newest first.";
+        }
+    }
+
+    if AppState.history-total > 0: ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 8px;
+            alignment: start;
+            if AppState.history.length == 0: EmptyState {
+                title: "No matches";
+                body: "Try a different word.";
+            }
+            for d in AppState.history: Card {
+                gap: 4px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: d.at;
+                        font-size: 12px;
+                        color: Theme.faint;
+                        vertical-alignment: center;
+                    }
+
+                    Chip {
+                        text: d.command != "" ? "Command" : d.style;
+                        tint: d.command != "" ? Theme.accent-2 : Theme.accent;
+                    }
+
+                    Text {
+                        text: d.meta;
+                        font-size: 12px;
+                        color: Theme.faint;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    Rectangle { }
+
+                    if d.has-raw: Btn {
+                        text: root.shown-raw == d.id ? "Hide original" : (d.command != "" ? "Selected text" : "Original");
+                        clicked => {
+                            root.shown-raw = root.shown-raw == d.id ? "" : d.id;
+                        }
+                    }
+                    Btn {
+                        text: "Copy";
+                        clicked => {
+                            AppState.copy(d.text);
+                        }
+                    }
+
+                    Btn {
+                        text: "Delete";
+                        clicked => {
+                            AppState.delete-dictation(d.id);
+                        }
+                    }
+                }
+
+                if d.command != "": Text {
+                    text: "“" + d.command + "”";
+                    font-italic: true;
+                    color: Theme.accent;
+                    wrap: word-wrap;
+                }
+
+                Text {
+                    text: d.text;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+
+                if root.shown-raw == d.id: Text {
+                    text: d.raw;
+                    font-italic: true;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

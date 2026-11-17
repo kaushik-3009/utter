@@ -1,0 +1,847 @@
+// Meetings: record, jot your own notes alongside the live transcript, then
+// read AI notes that blend both, and ask questions about the meeting.
+
+import { ScrollView, LineEdit, TextEdit, CheckBox, ComboBox, Spinner } from "std-widgets.slint";
+import { Theme, Card, PageHeader, SectionLabel, Muted, Btn, Pill, Chip, Dot, EmptyState, LevelBars } from "theme.slint";
+import { AppState, Prefs, Page, SegmentRow, MdLine } from "state.slint";
+import { Markdown } from "markdown.slint";
+
+component TranscriptLine inherits HorizontalLayout {
+    in property <SegmentRow> seg;
+    in property <bool> timestamps: true;
+    spacing: 8px;
+    if root.timestamps: Text {
+        text: root.seg.time;
+        font-family: "monospace";
+        font-size: 12px;
+        color: Theme.faint;
+        horizontal-stretch: 0;
+    }
+    if root.seg.speaker != "": Text {
+        text: root.seg.speaker;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: root.seg.me ? Theme.accent : Theme.accent-2;
+        horizontal-stretch: 0;
+    }
+    Text {
+        text: root.seg.text;
+        color: Theme.text;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+    }
+}
+
+component CallBanner inherits Rectangle {
+    background: Theme.soft(Theme.accent);
+    border-color: Theme.accent.with-alpha(0.6);
+    border-width: 1px;
+    border-radius: 12px;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 10px;
+        Text {
+            text: "You're on a " + AppState.detected-call + " call. Take notes?";
+            font-weight: 700;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+
+        Rectangle { }
+
+        Btn {
+            text: "Start notes";
+            kind: 1;
+            clicked => {
+                AppState.start-meeting();
+            }
+        }
+
+        Btn {
+            text: "Not now";
+            clicked => {
+                AppState.dismiss-call();
+            }
+        }
+    }
+}
+
+component StartCard inherits Card {
+    HorizontalLayout {
+        spacing: 10px;
+        LineEdit {
+            placeholder-text: "What's this meeting about? (optional)";
+            text <=> AppState.meeting-title;
+        }
+
+        Btn {
+            text: "●  Start recording";
+            kind: 1;
+            clicked => {
+                AppState.live-notes = "";
+                AppState.start-meeting();
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 10px;
+        Text {
+            text: "Notes template";
+            font-size: 12.5px;
+            color: Theme.muted;
+            vertical-alignment: center;
+        }
+
+        ComboBox {
+            width: 200px;
+            model: AppState.templates;
+            current-index <=> Prefs.meeting-template;
+            selected => {
+                Prefs.changed();
+            }
+        }
+
+        CheckBox {
+            text: "Record the other people too";
+            checked <=> Prefs.meeting-system-audio;
+            toggled => {
+                Prefs.changed();
+            }
+        }
+
+        Rectangle { }
+    }
+
+    Text {
+        text: Prefs.meeting-system-audio
+            ? "Records your microphone (“Me”) and your computer's audio (“Them”). Wear headphones for the cleanest transcript."
+            : "Records your microphone only. Turn on “Record the other people too” to capture everyone on a call.";
+        font-size: 12.5px;
+        color: Theme.faint;
+        wrap: word-wrap;
+    }
+}
+
+component LiveCard inherits Card {
+    HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Dot {
+                size: 12px;
+                tint: AppState.live-paused ? Theme.amber : Theme.red;
+            }
+        }
+
+        Text {
+            text: AppState.live-title;
+            font-size: 17px;
+            font-weight: 700;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        Text {
+            text: AppState.live-clock;
+            font-family: "monospace";
+            font-size: 16px;
+            color: AppState.live-paused ? Theme.amber : Theme.red;
+            vertical-alignment: center;
+        }
+
+        if AppState.live-paused: Chip {
+            text: "Paused";
+            tint: Theme.amber;
+        }
+
+        Rectangle { }
+
+        if AppState.live-finishing: Spinner {
+            indeterminate: true;
+            width: 20px;
+            height: 20px;
+        }
+        if AppState.live-finishing: Text {
+            text: "Finishing the transcript…";
+            color: Theme.muted;
+            vertical-alignment: center;
+        }
+        if !AppState.live-finishing: Btn {
+            text: AppState.live-paused ? "▶  Resume" : "❚❚  Pause";
+            kind: 2;
+            clicked => {
+                AppState.pause-meeting();
+            }
+        }
+        if !AppState.live-finishing: Btn {
+            text: "■  Stop & save";
+            kind: 3;
+            clicked => {
+                AppState.stop-meeting();
+            }
+        }
+    }
+
+    if !AppState.live-finishing: HorizontalLayout {
+        spacing: 10px;
+        if AppState.live-has-system: Text {
+            text: "Me";
+            font-size: 12px;
+            color: Theme.faint;
+            vertical-alignment: center;
+        }
+        LevelBars {
+            height: 20px;
+            horizontal-stretch: 1;
+            level: AppState.live-paused ? 0 : AppState.live-level;
+            tint: Theme.red;
+        }
+
+        if AppState.live-has-system: Text {
+            text: "Them";
+            font-size: 12px;
+            color: Theme.faint;
+            vertical-alignment: center;
+        }
+        if AppState.live-has-system: LevelBars {
+            height: 20px;
+            horizontal-stretch: 1;
+            level: AppState.live-paused ? 0 : AppState.live-system-level;
+            tint: Theme.accent-2;
+        }
+    }
+
+    if AppState.live-system-error != "": Text {
+        text: AppState.live-system-error;
+        font-size: 12.5px;
+        color: Theme.amber;
+        wrap: word-wrap;
+    }
+    if AppState.live-queued != "": Text {
+        text: AppState.live-queued;
+        font-size: 12.5px;
+        color: Theme.accent-2;
+    }
+    if AppState.live-error != "": Text {
+        text: AppState.live-error;
+        font-size: 12.5px;
+        color: Theme.amber;
+        wrap: word-wrap;
+    }
+
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            spacing: 6px;
+            horizontal-stretch: 1;
+            SectionLabel {
+                text: "MY NOTES";
+            }
+
+            TextEdit {
+                height: 230px;
+                placeholder-text: "Jot down what matters. The AI notes will build on it.\n\n- pricing: they want annual\n- follow up w/ Sam re: SSO";
+                text <=> AppState.live-notes;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+            horizontal-stretch: 1;
+            SectionLabel {
+                text: "LIVE TRANSCRIPT";
+            }
+
+            Rectangle {
+                height: 230px;
+                background: Theme.field;
+                border-radius: 10px;
+                ScrollView {
+                    width: parent.width;
+                    height: parent.height;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 4px;
+                        alignment: start;
+                        if AppState.live-segments.length == 0: Text {
+                            text: AppState.live-placeholder;
+                            color: Theme.faint;
+                            wrap: word-wrap;
+                        }
+                        for s in AppState.live-segments: TranscriptLine {
+                            seg: s;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component MeetingRowView inherits Rectangle {
+    in property <string> title;
+    in property <string> sub;
+    in property <bool> has-notes;
+    in property <bool> selected;
+    callback clicked;
+
+    background: root.selected ? Theme.soft(Theme.accent) : (ta.has-hover ? Theme.card-hi : Theme.card);
+    border-color: root.selected ? Theme.accent.with-alpha(0.7) : Theme.border;
+    border-width: 1px;
+    border-radius: 12px;
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 2px;
+        Text {
+            text: root.title;
+            font-weight: 700;
+            color: Theme.text;
+            overflow: elide;
+        }
+
+        Text {
+            text: root.sub + (root.has-notes ? "  ·  ✨ notes" : "");
+            font-size: 12px;
+            color: Theme.muted;
+            overflow: elide;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component ChatBubble inherits HorizontalLayout {
+    in property <bool> mine;
+    in property <string> text;
+    in property <[MdLine]> lines;
+    spacing: 0px;
+    if root.mine: Rectangle {
+        min-width: 60px;
+        horizontal-stretch: 0;
+    }
+    Rectangle {
+        horizontal-stretch: 1;
+        background: root.mine ? Theme.soft(Theme.accent) : Theme.card;
+        border-color: root.mine ? Theme.accent.with-alpha(0.5) : Theme.border;
+        border-width: 1px;
+        border-radius: 12px;
+        VerticalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            spacing: 6px;
+            if root.mine: Text {
+                text: root.text;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            if !root.mine: Markdown {
+                lines: root.lines;
+            }
+            if !root.mine: HorizontalLayout {
+                alignment: start;
+                Btn {
+                    text: "Copy";
+                    clicked => {
+                        AppState.copy(root.text);
+                    }
+                }
+            }
+        }
+    }
+
+    if !root.mine: Rectangle {
+        min-width: 60px;
+        horizontal-stretch: 0;
+    }
+}
+
+export component MeetingsPage inherits VerticalLayout {
+    // 0 notes, 1 my notes, 2 transcript, 3 ask
+    property <int> tab: 0;
+    property <bool> renaming;
+    property <string> rename-text;
+    property <bool> confirm-delete;
+    property <bool> editing-notes;
+    property <string> notes-edit;
+    property <bool> timestamps: true;
+    property <string> ask-text;
+
+    padding-left: 30px;
+    padding-right: 30px;
+    padding-top: 24px;
+    padding-bottom: 24px;
+    spacing: 12px;
+
+    function reset-detail() {
+        root.renaming = false;
+        root.confirm-delete = false;
+        root.editing-notes = false;
+    }
+
+    function send-question(q: string) {
+        if !AppState.detail.asking && q != "" {
+            AppState.ask(AppState.detail.id, q);
+        }
+    }
+
+    PageHeader {
+        title: "Meetings";
+        subtitle: "Record a call, jot your own notes, and get a clean write-up with action items.";
+    }
+
+    if AppState.detected-call != "": CallBanner { }
+
+    if !AppState.live: StartCard { }
+    if AppState.live: LiveCard { }
+
+    if AppState.meeting-total == 0: Card {
+        EmptyState {
+            title: "No meetings yet";
+            body: "Start a recording above. Your transcript and notes will show up here.";
+        }
+    }
+
+    if AppState.meeting-total > 0: HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        min-height: 320px;
+
+        // ---- List ----
+        VerticalLayout {
+            width: 270px;
+            spacing: 8px;
+            LineEdit {
+                placeholder-text: "Search meetings";
+                text <=> AppState.meeting-search;
+                edited => {
+                    AppState.meeting-search-changed();
+                }
+            }
+
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    if AppState.meetings.length == 0: Muted {
+                        text: "No meetings match your search.";
+                    }
+                    for m in AppState.meetings: MeetingRowView {
+                        title: m.title;
+                        sub: m.sub;
+                        has-notes: m.has-notes;
+                        selected: m.id == AppState.selected-meeting;
+                        clicked => {
+                            root.reset-detail();
+                            AppState.select-meeting(m.id);
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- Detail ----
+        if AppState.has-detail: VerticalLayout {
+            spacing: 10px;
+            horizontal-stretch: 1;
+
+            Card {
+                gap: 6px;
+                if !root.renaming: HorizontalLayout {
+                    spacing: 10px;
+                    Text {
+                        text: AppState.detail.title;
+                        font-size: 20px;
+                        font-weight: 700;
+                        color: Theme.text;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+
+                    Btn {
+                        text: "Rename";
+                        clicked => {
+                            root.rename-text = AppState.detail.title;
+                            root.renaming = true;
+                        }
+                    }
+
+                    Rectangle { }
+                }
+                if root.renaming: HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit {
+                        text <=> root.rename-text;
+                        accepted => {
+                            AppState.rename-meeting(AppState.detail.id, root.rename-text);
+                            root.renaming = false;
+                        }
+                    }
+
+                    Btn {
+                        text: "Save";
+                        kind: 1;
+                        clicked => {
+                            AppState.rename-meeting(AppState.detail.id, root.rename-text);
+                            root.renaming = false;
+                        }
+                    }
+
+                    Btn {
+                        text: "Cancel";
+                        clicked => {
+                            root.renaming = false;
+                        }
+                    }
+                }
+
+                Text {
+                    text: AppState.detail.meta;
+                    font-size: 12.5px;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+
+                // Tabs + copy actions
+                FlexboxLayout {
+                    flex-wrap: wrap;
+                    spacing-horizontal: 8px;
+                    spacing-vertical: 6px;
+                    Pill {
+                        text: "Notes";
+                        selected: root.tab == 0;
+                        clicked => {
+                            root.tab = 0;
+                        }
+                    }
+
+                    Pill {
+                        text: "My notes";
+                        selected: root.tab == 1;
+                        clicked => {
+                            root.tab = 1;
+                        }
+                    }
+
+                    Pill {
+                        text: "Transcript";
+                        selected: root.tab == 2;
+                        clicked => {
+                            root.tab = 2;
+                        }
+                    }
+
+                    Pill {
+                        text: "Ask ✨";
+                        selected: root.tab == 3;
+                        clicked => {
+                            root.tab = 3;
+                        }
+                    }
+
+                    if root.tab == 0 && AppState.detail.has-notes: Btn {
+                        text: "Copy notes";
+                        clicked => {
+                            AppState.copy-notes(AppState.detail.id);
+                        }
+                    }
+                    if root.tab == 2: Btn {
+                        text: "Copy transcript";
+                        clicked => {
+                            AppState.copy-transcript(AppState.detail.id, root.timestamps);
+                        }
+                    }
+                    if root.tab == 2: CheckBox {
+                        text: "Timestamps";
+                        checked <=> root.timestamps;
+                    }
+                    Btn {
+                        text: "Copy all as Markdown";
+                        clicked => {
+                            AppState.copy-markdown(AppState.detail.id);
+                        }
+                    }
+
+                    Btn {
+                        text: "Open folder";
+                        clicked => {
+                            AppState.open-meeting-folder(AppState.detail.id);
+                        }
+                    }
+                }
+
+                // AI actions
+                HorizontalLayout {
+                    spacing: 8px;
+                    if AppState.detail.busy: Spinner {
+                        indeterminate: true;
+                        width: 20px;
+                        height: 20px;
+                    }
+                    if AppState.detail.busy: Text {
+                        text: "Working on it…";
+                        color: Theme.muted;
+                        vertical-alignment: center;
+                    }
+                    if !AppState.detail.busy && AppState.llm-ready: Btn {
+                        text: AppState.detail.has-notes ? "✨ Rewrite notes" : "✨ Write notes";
+                        kind: 2;
+                        clicked => {
+                            AppState.write-notes(AppState.detail.id);
+                            root.tab = 0;
+                        }
+                    }
+                    if !AppState.detail.busy && AppState.llm-ready: ComboBox {
+                        width: 200px;
+                        model: AppState.templates;
+                        current-index <=> AppState.detail-template;
+                        selected => {
+                            AppState.set-template(AppState.detail.id, self.current-index);
+                        }
+                    }
+                    if !AppState.detail.busy && AppState.detail.has-recording: Btn {
+                        text: "↻ Re-transcribe";
+                        kind: 2;
+                        clicked => {
+                            AppState.retranscribe(AppState.detail.id);
+                        }
+                    }
+
+                    Rectangle { }
+
+                    if !root.confirm-delete: Btn {
+                        text: "Delete";
+                        clicked => {
+                            root.confirm-delete = true;
+                        }
+                    }
+                    if root.confirm-delete: Text {
+                        text: "Delete this meeting?";
+                        color: Theme.red;
+                        vertical-alignment: center;
+                    }
+                    if root.confirm-delete: Btn {
+                        text: "Keep";
+                        clicked => {
+                            root.confirm-delete = false;
+                        }
+                    }
+                    if root.confirm-delete: Btn {
+                        text: "Delete";
+                        kind: 3;
+                        clicked => {
+                            AppState.delete-meeting(AppState.detail.id);
+                            root.confirm-delete = false;
+                        }
+                    }
+                }
+
+                if AppState.detail.has-recording && !AppState.detail.busy: Text {
+                    text: AppState.detail.retranscribe-hint;
+                    font-size: 12px;
+                    color: Theme.faint;
+                }
+            }
+
+            // ---- Notes / My notes / Transcript ----
+            if root.tab != 3: ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    Card {
+                        // Notes
+                        if root.tab == 0 && AppState.detail.has-notes: Text {
+                            text: "Template: " + AppState.detail.template-label;
+                            font-size: 12px;
+                            color: Theme.faint;
+                        }
+                        if root.tab == 0 && AppState.detail.has-notes: Markdown {
+                            lines: AppState.notes-lines;
+                        }
+                        if root.tab == 0 && !AppState.detail.has-notes && AppState.detail.busy: Text {
+                            text: "Writing your notes…";
+                            color: Theme.muted;
+                        }
+                        if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && AppState.llm-ready: EmptyState {
+                            title: "No notes yet";
+                            body: "Click “Write notes” for a summary, decisions and action items, built on your own notes.";
+                        }
+                        if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && !AppState.llm-ready: EmptyState {
+                            title: "Notes need an AI provider";
+                            body: "Add an OpenRouter/OpenAI/Groq key, or use Ollama for free, local notes.";
+                        }
+                        if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && !AppState.llm-ready: HorizontalLayout {
+                            alignment: center;
+                            Btn {
+                                text: "Open Settings";
+                                kind: 2;
+                                clicked => {
+                                    AppState.page = Page.settings;
+                                }
+                            }
+                        }
+
+                        // My notes
+                        if root.tab == 1 && root.editing-notes: TextEdit {
+                            height: 260px;
+                            text <=> root.notes-edit;
+                            wrap: word-wrap;
+                        }
+                        if root.tab == 1 && root.editing-notes: HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Btn {
+                                text: "Save";
+                                kind: 1;
+                                clicked => {
+                                    AppState.save-my-notes(AppState.detail.id, root.notes-edit);
+                                    root.editing-notes = false;
+                                }
+                            }
+
+                            Btn {
+                                text: "Cancel";
+                                clicked => {
+                                    root.editing-notes = false;
+                                }
+                            }
+                        }
+                        if root.tab == 1 && !root.editing-notes && AppState.my-notes-lines.length == 0: EmptyState {
+                            title: "You didn't take notes";
+                            body: "Add a few points now. “Rewrite notes” will weave them in.";
+                        }
+                        if root.tab == 1 && !root.editing-notes && AppState.my-notes-lines.length > 0: Markdown {
+                            lines: AppState.my-notes-lines;
+                        }
+                        if root.tab == 1 && !root.editing-notes: HorizontalLayout {
+                            alignment: start;
+                            Btn {
+                                text: "✎ Edit my notes";
+                                clicked => {
+                                    root.notes-edit = AppState.detail.my-notes;
+                                    root.editing-notes = true;
+                                }
+                            }
+                        }
+
+                        // Transcript
+                        if root.tab == 2 && AppState.transcript.length == 0: EmptyState {
+                            title: "No speech detected";
+                            body: "Try Re-transcribe with a larger model, or check your microphone.";
+                        }
+                        if root.tab == 2: VerticalLayout {
+                            spacing: 4px;
+                            for s in AppState.transcript: TranscriptLine {
+                                seg: s;
+                                timestamps: root.timestamps;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- Ask ----
+            if root.tab == 3 && !AppState.llm-ready: Card {
+                EmptyState {
+                    title: "Ask needs an AI provider";
+                    body: "Add a key in Settings, or use Ollama, to chat with your meetings.";
+                }
+            }
+            if root.tab == 3 && AppState.llm-ready: VerticalLayout {
+                spacing: 8px;
+                vertical-stretch: 1;
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        if !AppState.detail.has-chat && !AppState.detail.asking: Card {
+                            EmptyState {
+                                title: "Ask about this meeting";
+                                body: "“What did we decide about pricing?” “Draft a follow-up email.” Answers come only from this meeting.";
+                            }
+                        }
+                        for c in AppState.chat: ChatBubble {
+                            mine: c.mine;
+                            text: c.text;
+                            lines: c.lines;
+                        }
+                        if AppState.detail.asking: HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Spinner {
+                                indeterminate: true;
+                                width: 20px;
+                                height: 20px;
+                            }
+
+                            Text {
+                                text: "Thinking…";
+                                color: Theme.muted;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                FlexboxLayout {
+                    flex-wrap: wrap;
+                    spacing-horizontal: 6px;
+                    spacing-vertical: 6px;
+                    for q in AppState.quick-prompts: Btn {
+                        text: q;
+                        enabled: !AppState.detail.asking;
+                        clicked => {
+                            root.send-question(q);
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit {
+                        placeholder-text: "Ask anything about this meeting…";
+                        text <=> root.ask-text;
+                        accepted => {
+                            root.send-question(root.ask-text);
+                            root.ask-text = "";
+                        }
+                    }
+
+                    Btn {
+                        text: "Ask";
+                        kind: 1;
+                        enabled: !AppState.detail.asking;
+                        clicked => {
+                            root.send-question(root.ask-text);
+                            root.ask-text = "";
+                        }
+                    }
+
+                    if AppState.detail.has-chat: Btn {
+                        text: "Clear";
+                        clicked => {
+                            AppState.clear-chat(AppState.detail.id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

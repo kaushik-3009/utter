@@ -1,11 +1,11 @@
 # Utter — Handoff
 
-*Last updated 2026-11-16. Read this before picking up the work on another machine or in a new Claude session.*
+*Last updated 2026-11-17. Read this before picking up the work on another machine or in a new Claude session.*
 
 ## Where things stand
 
-- **What it is:** Utter is a cross-platform (macOS and Windows) desktop app written in Rust with egui. It combines Wispr Flow-style dictation with Granola-style meeting notes. See the [README](../README.md) for the feature list and the code tour.
-- **State:** about 8.2k lines across 30 source files. **The code is written but has never been compiled on a real machine.** It was written against the exact source of each library version, and `cargo fmt` passes, but expect a first round of compile errors.
+- **What it is:** Utter is a cross-platform (macOS and Windows) desktop app written in Rust. The interface is built with **Slint 1.18** (it was egui until 2026-11-17). It combines Wispr Flow-style dictation with Granola-style meeting notes. See the [README](../README.md) for the feature list and the code tour.
+- **State:** about 8k lines of Rust plus about 2k lines of Slint markup in `ui/`. **The code is written but has never been compiled on a real machine.** It was written against the exact source of each library version, and `cargo fmt` passes, but expect a first round of compile errors.
 - **Repo:** https://github.com/kaushik-3009/utter. It is private, and `main` is the only branch.
 - **Machines:**
   - **Mac:** 8 GB RAM, used for writing code only. Don't compile there unless you've planned for it: use `-j 2` and close other apps.
@@ -21,7 +21,7 @@
 1. **Get it compiling.**
    - Read the CI logs: `gh run view --log-failed`.
    - Otherwise run `cargo check --no-default-features` on Windows.
-   - Fix errors file by file. Expect API mismatches in the egui 0.37, cpal 0.18, tray-icon 0.26 and whisper-rs 0.16 code.
+   - Fix errors file by file. Expect API mismatches in the Slint 1.18 markup and glue (`ui/*.slint`, `src/ui/`), cpal 0.18 and whisper-rs 0.16 code. Slint markup errors show up as a panic in `build.rs` with the file and line.
 2. **Make `cargo test --no-default-features` pass.** These tests check pure logic: textproc, templates, storage, config.
 3. **Run the cloud-only build on Windows.**
    - Command: `cargo run --no-default-features`.
@@ -67,9 +67,9 @@ cargo run --no-default-features
 
 | # | Risk | What to check | Fallback |
 |---|---|---|---|
-| 1 | The overlay pill steals focus | Pastes land in the target app, not in Utter | Turn the overlay off in Settings |
+| 1 | The overlay pill steals focus | Pastes land in the target app, not in Utter. The pill is a second Slint window; a winit attributes hook gives it `with_active(false)` | Turn the overlay off in Settings |
 | 2 | Hold-to-talk key release | Recording stops when the key is released | Use press-to-start mode |
-| 3 | Background mode (window minimises instead of hiding) | Closing the window keeps shortcuts working, and tray → Open brings the window back | Rethink this in `ui/mod.rs` `handle_close` |
+| 3 | Background mode (window hides; `run_event_loop_until_quit` keeps running) | Closing the window keeps shortcuts working, and tray → Open brings the window back | See `wire_window` and `wire_tray` in `src/ui/mod.rs` |
 | 4 | System audio (cpal loopback) | WASAPI on Windows; Core Audio taps on macOS 14.6+ | Falls back to the mic only and shows a note |
 | 5 | Voice commands grab the selection with Ctrl/⌘C | The selected text is replaced | Behaves as if nothing was selected |
 | 6 | OpenRouter `input_audio` and the Hugging Face router URL | Cloud transcription works | Model IDs are free text, so any ID can be typed |
@@ -91,7 +91,7 @@ UI ◄── Arc<Mutex<Shared>>  (status, history, meetings, toasts, levels)
   - prompts: `llm.rs`;
   - per-app writing style: `app_context.rs` and `config.rs`;
   - spoken edits and snippets: `textproc.rs`;
-  - the UI: `src/ui/`.
+  - the UI: layout in `ui/*.slint` (one file per page, plus `theme.slint` for colours and widgets and `state.slint` for the data the pages share), Rust glue in `src/ui/`. A 50 ms timer copies `Shared` into the window; lists are rebuilt only when the engine signals a change.
 - **Feature flags:**
   - `local-whisper` (on by default) needs CMake.
   - `metal` adds GPU acceleration on Apple silicon.

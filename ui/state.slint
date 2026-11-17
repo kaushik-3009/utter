@@ -1,0 +1,331 @@
+// Data shared between the Rust side and the pages.
+//
+// `Prefs` mirrors the saved settings: widgets bind to it two-way and call
+// `Prefs.changed()`; Rust then reads it back, saves, and applies side effects.
+// `AppState` holds everything Rust shows (status, lists) plus the callbacks
+// the pages use to ask Rust to do something.
+
+export enum Page { dictate, meetings, history, models, settings }
+
+export struct Toast {
+    text: string,
+    kind: int, // 0 info, 1 success, 2 error
+}
+
+/// One line of rendered Markdown.
+/// kind: 0 blank, 1 h1, 2 h2, 3 h3, 4 bullet, 5 open task, 6 done task, 7 numbered, 8 paragraph.
+export struct MdLine {
+    kind: int,
+    marker: string,
+    text: string,
+    indent: float,
+}
+
+export struct DictationRow {
+    id: string,
+    at: string,
+    text: string,
+    raw: string,
+    command: string,
+    has-raw: bool,
+    style: string,
+    meta: string,
+}
+
+export struct SegmentRow {
+    time: string,
+    speaker: string,
+    me: bool,
+    text: string,
+}
+
+export struct MeetingRow {
+    id: string,
+    title: string,
+    sub: string,
+    has-notes: bool,
+}
+
+export struct ChatRow {
+    mine: bool,
+    text: string,
+    lines: [MdLine],
+}
+
+export struct MeetingDetail {
+    id: string,
+    title: string,
+    meta: string,
+    has-notes: bool,
+    template-label: string,
+    template-index: int,
+    has-recording: bool,
+    retranscribe-hint: string,
+    busy: bool,
+    asking: bool,
+    my-notes: string,
+    has-chat: bool,
+}
+
+export struct ChoiceRow {
+    title: string,
+    body: string,
+    is-private: bool,
+}
+
+export struct ModelRow {
+    file: string,
+    name: string,
+    info: string,
+    english: bool,
+    in-use: bool,
+    downloaded: bool,
+    downloading: bool,
+    progress: float,
+    failed: bool,
+    can-retry: bool,
+    can-download: bool,
+}
+
+export struct ShortcutRow {
+    label: string,
+    text: string,
+    hint: string,
+    pretty: string,
+    message: string,
+    message-kind: int, // 0 info, 1 ok, 2 error
+}
+
+export struct RuleRow {
+    app: string,
+    style: int,
+}
+
+export struct SnippetRow {
+    trigger: string,
+    text: string,
+}
+
+export struct Stat {
+    value: string,
+    label: string,
+}
+
+export global Prefs {
+    // Dictation
+    in-out property <bool> polish;
+    in-out property <int> style;
+    in-out property <int> hotkey-mode; // 0 hold, 1 toggle
+    in-out property <bool> voice-commands;
+    in-out property <bool> app-aware;
+    in-out property <bool> auto-stop;
+    in-out property <float> auto-stop-secs: 2.5;
+    in-out property <float> max-minutes: 10;
+    in-out property <bool> warm-up;
+
+    // Output
+    in-out property <int> output; // 0 paste, 1 type, 2 copy only
+    in-out property <bool> restore-clipboard;
+    in-out property <bool> sounds;
+    in-out property <bool> overlay;
+
+    // Microphone & language (indexes into AppState.mics / AppState.languages)
+    in-out property <int> mic;
+    in-out property <int> language;
+    in-out property <string> vocabulary;
+
+    // Speech to text
+    in-out property <int> stt-provider;
+    in-out property <string> stt-model;
+    in-out property <string> stt-base-url;
+
+    // AI writing
+    in-out property <int> llm-provider;
+    in-out property <string> llm-model;
+    in-out property <string> llm-base-url;
+
+    // Keys
+    in-out property <string> key-openrouter;
+    in-out property <string> key-openai;
+    in-out property <string> key-groq;
+    in-out property <string> key-huggingface;
+    in-out property <string> key-custom;
+
+    // Meetings
+    in-out property <bool> meeting-save-audio;
+    in-out property <bool> meeting-auto-notes;
+    in-out property <bool> meeting-system-audio;
+    in-out property <bool> detect-meetings;
+    in-out property <int> meeting-template; // index into AppState.templates
+    in-out property <string> custom-template;
+    in-out property <float> chunk-secs: 25;
+
+    // App
+    in-out property <bool> run-in-background;
+    in-out property <bool> launch-at-login;
+    in-out property <bool> onboarded;
+
+    /// Something above was edited.
+    callback changed();
+}
+
+export global AppState {
+    in-out property <Page> page: Page.dictate;
+
+    // ---- Status (updated many times a second) ----
+    in property <int> phase; // 0 idle, 1 recording, 2 transcribing, 3 polishing
+    in property <bool> command-mode;
+    in property <float> level;
+    in property <string> rec-clock;
+    in property <bool> live;
+    in property <string> status-text: "Ready";
+    in property <int> status-kind: 3;
+    in property <string> dictate-keys;
+    in property <string> command-keys;
+    in property <string> stt-label;
+    in property <[Toast]> toasts;
+
+    // ---- Static lists for combo boxes ----
+    in property <[string]> style-names;
+    in property <[string]> style-hints;
+    in property <[string]> templates;
+    in property <[string]> languages;
+    in property <[string]> mics;
+
+    // ---- Dictate page ----
+    in property <string> idle-line;
+    in property <string> working-line;
+    in property <string> working-sub;
+    in property <string> style-hint;
+    in property <string> smart-hint;
+    in property <string> needs-llm;
+    in property <string> engine-warning;
+    in property <bool> engine-warning-download;
+    in property <int> base-model; // 0 not downloaded, 1 downloading, 2 ready
+    in property <string> welcome-perms;
+    in property <string> welcome-try;
+    in property <[Stat]> stats;
+    in property <string> streak;
+    in property <bool> has-last;
+    in property <string> last-title;
+    in property <string> last-meta;
+    in property <string> last-command;
+    in property <string> last-text;
+    in property <string> last-raw;
+
+    // ---- Meetings page ----
+    in property <string> detected-call;
+    in-out property <string> meeting-title;
+    in-out property <string> live-notes;
+    in property <string> live-title;
+    in property <string> live-clock;
+    in property <bool> live-paused;
+    in property <bool> live-finishing;
+    in property <float> live-level;
+    in property <bool> live-has-system;
+    in property <float> live-system-level;
+    in property <string> live-system-error;
+    in property <string> live-queued;
+    in property <string> live-error;
+    in property <string> live-placeholder;
+    in property <[SegmentRow]> live-segments;
+    in-out property <string> meeting-search;
+    in property <int> meeting-total;
+    in property <[MeetingRow]> meetings;
+    in-out property <string> selected-meeting;
+    in-out property <int> detail-template;
+    in property <bool> has-detail;
+    in property <MeetingDetail> detail;
+    in property <[MdLine]> notes-lines;
+    in property <[MdLine]> my-notes-lines;
+    in property <[SegmentRow]> transcript;
+    in property <[ChatRow]> chat;
+    in property <bool> llm-ready;
+    in property <[string]> quick-prompts;
+
+    // ---- History page ----
+    in-out property <string> history-search;
+    in property <int> history-total;
+    in property <[DictationRow]> history;
+    in property <[string]> history-chips;
+    in property <string> history-saved;
+
+    // ---- Models page ----
+    in property <[ChoiceRow]> stt-choices;
+    in property <bool> local-available;
+    in property <[ModelRow]> catalog;
+    in property <[ModelRow]> custom-models;
+    in-out property <string> custom-repo;
+    in-out property <string> custom-file;
+    in property <string> custom-error;
+    in property <[string]> stt-suggestions;
+    in property <bool> stt-key-ok;
+    in property <bool> stt-needs-key;
+    in property <[string]> llm-names;
+    in property <[string]> llm-suggestions;
+    in property <string> llm-note;
+    in property <bool> llm-key-ok;
+    in property <bool> llm-needs-key;
+
+    // ---- Settings page ----
+    in property <[ShortcutRow]> shortcuts;
+    in property <[RuleRow]> rules;
+    in property <[SnippetRow]> snippets;
+    in property <string> data-dir;
+    in property <string> version;
+
+    // ---- Dictation ----
+    callback toggle-dictation();
+    callback cancel-dictation();
+    callback copy(string);
+    callback open-url(string);
+    callback download-base();
+    callback download-current();
+    callback finish-onboarding();
+
+    // ---- Meetings ----
+    callback start-meeting();
+    callback stop-meeting();
+    callback pause-meeting();
+    callback dismiss-call();
+    callback meeting-search-changed();
+    callback select-meeting(string);
+    callback rename-meeting(string, string);
+    callback delete-meeting(string);
+    callback write-notes(string);
+    callback retranscribe(string);
+    callback set-template(string, int);
+    callback save-my-notes(string, string);
+    callback ask(string, string);
+    callback clear-chat(string);
+    callback copy-notes(string);
+    callback copy-transcript(string, bool);
+    callback copy-markdown(string);
+    callback open-meeting-folder(string);
+
+    // ---- History ----
+    callback history-search-changed();
+    callback delete-dictation(string);
+    callback clear-history();
+
+    // ---- Models ----
+    callback pick-stt(int);
+    callback pick-llm(int);
+    callback download-model(string);
+    callback use-model(string);
+    callback delete-model(string);
+    callback download-custom();
+    callback open-models-folder();
+
+    // ---- Settings ----
+    callback apply-shortcut(int, string);
+    callback refresh-mics();
+    callback rule-edited(int, string, int);
+    callback remove-rule(int);
+    callback add-rule(string);
+    callback reset-rules();
+    callback snippet-edited(int, string, string);
+    callback remove-snippet(int);
+    callback add-snippet(string, string);
+    callback open-data-folder();
+}

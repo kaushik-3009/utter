@@ -1,0 +1,415 @@
+// Home page: the big record button, live status, writing style, last result.
+
+import { ScrollView, CheckBox } from "std-widgets.slint";
+import { Theme, Card, PageHeader, SectionLabel, Muted, Btn, Pill, Chip, Kbd, Orb, LevelBars } from "theme.slint";
+import { AppState, Prefs, Page } from "state.slint";
+
+component Step inherits HorizontalLayout {
+    in property <string> n;
+    in property <string> title;
+    in property <string> body;
+    spacing: 10px;
+    alignment: start;
+    Rectangle {
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        background: Theme.soft(Theme.accent);
+        Text {
+            width: parent.width;
+            height: parent.height;
+            text: root.n;
+            font-size: 13px;
+            color: Theme.accent;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    VerticalLayout {
+        spacing: 2px;
+        Text {
+            text: root.title;
+            font-weight: 700;
+            color: Theme.text;
+        }
+
+        Muted {
+            text: root.body;
+        }
+    }
+}
+
+component WelcomeCard inherits Card {
+    Text {
+        text: "Welcome to Utter";
+        font-size: 18px;
+        font-weight: 700;
+        color: Theme.text;
+    }
+
+    Muted {
+        text: "Three quick steps and you can talk instead of type, anywhere on your computer.";
+    }
+
+    Step {
+        n: "1";
+        title: "Pick how speech becomes text";
+        body: "On-device Whisper is private and free. Download the Base model (142 MB) to start, or use a cloud key on the Models page.";
+    }
+
+    HorizontalLayout {
+        padding-left: 34px;
+        spacing: 8px;
+        alignment: start;
+        if AppState.base-model == 2: Chip {
+            text: "✓ Base model ready";
+            tint: Theme.green;
+        }
+        if AppState.base-model == 1: Chip {
+            text: "Downloading…";
+            tint: Theme.accent-2;
+        }
+        if AppState.base-model == 0: Btn {
+            text: "Download Base model";
+            kind: 1;
+            clicked => {
+                AppState.download-base();
+            }
+        }
+        Btn {
+            text: "Other options";
+            kind: 2;
+            clicked => {
+                AppState.page = Page.models;
+            }
+        }
+    }
+
+    Step {
+        n: "2";
+        title: "Allow the microphone (and paste)";
+        body: AppState.welcome-perms;
+    }
+
+    Step {
+        n: "3";
+        title: "Try it";
+        body: AppState.welcome-try;
+    }
+
+    HorizontalLayout {
+        padding-left: 34px;
+        alignment: start;
+        Btn {
+            text: "I'm set, let's go";
+            kind: 1;
+            clicked => {
+                AppState.finish-onboarding();
+            }
+        }
+    }
+}
+
+component Hero inherits Card {
+    property <int> orb-state: AppState.phase == 0 ? 0 : (AppState.phase == 1 ? 1 : 2);
+    gap: 6px;
+
+    HorizontalLayout {
+        alignment: center;
+        Orb {
+            state: root.orb-state;
+            level: AppState.level;
+            clicked => {
+                if AppState.phase == 0 || AppState.phase == 1 {
+                    AppState.toggle-dictation();
+                }
+            }
+        }
+    }
+
+    if AppState.phase == 0: VerticalLayout {
+        spacing: 6px;
+        Text {
+            text: AppState.idle-line;
+            font-size: 18px;
+            font-weight: 700;
+            color: Theme.text;
+            horizontal-alignment: center;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            Kbd {
+                text: AppState.dictate-keys;
+            }
+
+            Text {
+                text: "works in every app · or click the button";
+                color: Theme.muted;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    if AppState.phase == 1: VerticalLayout {
+        spacing: 6px;
+        Text {
+            text: (AppState.command-mode ? "Listening for a command  " : "Listening  ") + AppState.rec-clock;
+            font-size: 18px;
+            font-weight: 700;
+            color: AppState.command-mode ? Theme.accent : Theme.red;
+            horizontal-alignment: center;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            LevelBars {
+                width: 220px;
+                height: 26px;
+                level: AppState.level;
+                tint: AppState.command-mode ? Theme.accent : Theme.red;
+            }
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            Btn {
+                text: "Cancel";
+                clicked => {
+                    AppState.cancel-dictation();
+                }
+            }
+        }
+    }
+
+    if AppState.phase >= 2: VerticalLayout {
+        spacing: 4px;
+        Text {
+            text: AppState.working-line;
+            font-size: 18px;
+            font-weight: 700;
+            color: AppState.phase == 2 ? Theme.accent-2 : Theme.accent;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: AppState.working-sub;
+            color: Theme.muted;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+component StyleCard inherits Card {
+    HorizontalLayout {
+        SectionLabel {
+            text: "WRITING STYLE";
+            vertical-alignment: center;
+        }
+
+        Rectangle { }
+
+        CheckBox {
+            text: "AI polish";
+            checked <=> Prefs.polish;
+            toggled => {
+                Prefs.changed();
+            }
+        }
+    }
+
+    FlexboxLayout {
+        flex-wrap: wrap;
+        spacing-horizontal: 8px;
+        spacing-vertical: 8px;
+        for name[i] in AppState.style-names: Pill {
+            text: name;
+            selected: Prefs.style == i;
+            clicked => {
+                Prefs.style = i;
+                if i != 0 {
+                    Prefs.polish = true;
+                }
+                Prefs.changed();
+            }
+        }
+    }
+
+    Muted {
+        text: AppState.style-hint;
+    }
+
+    if AppState.smart-hint != "": Text {
+        text: AppState.smart-hint;
+        font-size: 12.5px;
+        color: Theme.accent-2;
+        wrap: word-wrap;
+    }
+
+    if AppState.needs-llm != "": HorizontalLayout {
+        spacing: 10px;
+        Text {
+            text: AppState.needs-llm;
+            color: Theme.amber;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+
+        Btn {
+            text: "Open Settings";
+            clicked => {
+                AppState.page = Page.settings;
+            }
+        }
+    }
+}
+
+component StatsCard inherits Card {
+    SectionLabel {
+        text: "YOUR VOICE, BY THE NUMBERS";
+    }
+
+    HorizontalLayout {
+        spacing: 10px;
+        for s in AppState.stats: VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: s.value;
+                font-size: 24px;
+                font-weight: 700;
+                color: Theme.text;
+            }
+
+            Text {
+                text: s.label;
+                font-size: 12px;
+                color: Theme.muted;
+            }
+        }
+    }
+
+    if AppState.streak != "": Text {
+        text: AppState.streak;
+        font-size: 12.5px;
+        color: Theme.amber;
+    }
+}
+
+component LastCard inherits Card {
+    property <bool> show-raw;
+
+    HorizontalLayout {
+        spacing: 10px;
+        SectionLabel {
+            text: AppState.last-title;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: AppState.last-meta;
+            font-size: 12px;
+            color: Theme.faint;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        Rectangle { }
+
+        Btn {
+            text: "Copy";
+            clicked => {
+                AppState.copy(AppState.last-text);
+            }
+        }
+    }
+
+    if AppState.last-command != "": Text {
+        text: "“" + AppState.last-command + "”";
+        font-italic: true;
+        color: Theme.accent;
+        wrap: word-wrap;
+    }
+
+    Text {
+        text: AppState.last-text;
+        font-size: 15.5px;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+
+    if AppState.last-raw != "": HorizontalLayout {
+        alignment: start;
+        Btn {
+            text: root.show-raw ? "Hide what you said" : "What you said";
+            clicked => {
+                root.show-raw = !root.show-raw;
+            }
+        }
+    }
+
+    if root.show-raw && AppState.last-raw != "": Text {
+        text: AppState.last-raw;
+        color: Theme.muted;
+        wrap: word-wrap;
+    }
+}
+
+export component DictatePage inherits ScrollView {
+    VerticalLayout {
+        padding-left: 30px;
+        padding-right: 30px;
+        padding-top: 24px;
+        padding-bottom: 24px;
+        spacing: 14px;
+        alignment: start;
+
+        PageHeader {
+            title: "Dictate";
+            subtitle: "Talk in any app. Utter writes it down for you.";
+        }
+
+        if !Prefs.onboarded: WelcomeCard { }
+
+        if AppState.engine-warning != "": Card {
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: "⚠  " + AppState.engine-warning;
+                    color: Theme.amber;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                }
+
+                if AppState.engine-warning-download: Btn {
+                    text: "Download now";
+                    clicked => {
+                        AppState.download-current();
+                    }
+                }
+                Btn {
+                    text: "Models";
+                    clicked => {
+                        AppState.page = Page.models;
+                    }
+                }
+
+                Btn {
+                    text: "Keys";
+                    clicked => {
+                        AppState.page = Page.settings;
+                    }
+                }
+            }
+        }
+
+        Hero { }
+
+        StyleCard { }
+
+        if AppState.stats.length > 0: StatsCard { }
+
+        if AppState.has-last: LastCard { }
+    }
+}

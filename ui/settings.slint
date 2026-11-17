@@ -1,0 +1,752 @@
+// Shortcut, microphone, output, vocabulary, API keys, meetings.
+
+import { ScrollView, LineEdit, TextEdit, CheckBox, ComboBox, Slider } from "std-widgets.slint";
+import { Theme, Card, CardTitle, PageHeader, Muted, Btn, Pill, Kbd, Link } from "theme.slint";
+import { AppState, Prefs, ShortcutRow } from "state.slint";
+
+component Check inherits CheckBox {
+    toggled => {
+        Prefs.changed();
+    }
+}
+
+component ShortcutEditor inherits VerticalLayout {
+    in property <int> index;
+    in property <ShortcutRow> row;
+    property <string> buf: root.row.text;
+    spacing: 2px;
+    HorizontalLayout {
+        spacing: 10px;
+        Text {
+            width: 110px;
+            text: root.row.label;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+
+        LineEdit {
+            width: 200px;
+            placeholder-text: root.row.hint;
+            text <=> root.buf;
+            accepted => {
+                AppState.apply-shortcut(root.index, root.buf);
+            }
+        }
+
+        Btn {
+            text: "Apply";
+            clicked => {
+                AppState.apply-shortcut(root.index, root.buf);
+            }
+        }
+
+        Kbd {
+            text: root.row.pretty;
+        }
+
+        Rectangle { }
+    }
+
+    HorizontalLayout {
+        padding-left: 120px;
+        Text {
+            text: root.row.message;
+            font-size: 12.5px;
+            color: root.row.message-kind == 1 ? Theme.green : (root.row.message-kind == 2 ? Theme.red : Theme.faint);
+            wrap: word-wrap;
+        }
+    }
+}
+
+component KeyRow inherits HorizontalLayout {
+    in property <string> name;
+    in-out property <string> value;
+    in property <string> hint;
+    in property <string> url;
+    in property <bool> reveal;
+    spacing: 10px;
+    Text {
+        width: 110px;
+        text: root.name;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+
+    LineEdit {
+        width: 340px;
+        placeholder-text: root.hint;
+        input-type: root.reveal ? InputType.text : InputType.password;
+        text <=> root.value;
+        edited => {
+            Prefs.changed();
+        }
+    }
+
+    if root.value == "" && root.url != "": Link {
+        text: "Get a key ↗";
+        vertical-alignment: center;
+        clicked => {
+            AppState.open-url("https://" + root.url);
+        }
+    }
+    if root.value != "": Text {
+        text: "✓";
+        color: Theme.green;
+        vertical-alignment: center;
+    }
+    Rectangle { }
+}
+
+export component SettingsPage inherits ScrollView {
+    property <bool> reveal-keys;
+    property <string> new-rule;
+    property <string> new-trigger;
+    property <string> new-text;
+
+    VerticalLayout {
+        padding-left: 30px;
+        padding-right: 30px;
+        padding-top: 24px;
+        padding-bottom: 24px;
+        spacing: 12px;
+        alignment: start;
+
+        PageHeader {
+            title: "Settings";
+            subtitle: "Make Utter fit the way you work.";
+        }
+
+        // ---- Shortcuts ----
+        Card {
+            CardTitle {
+                title: "Shortcuts";
+                subtitle: "Work system-wide, whatever app is in front. Leave one empty to turn it off.";
+            }
+
+            for s[i] in AppState.shortcuts: ShortcutEditor {
+                index: i;
+                row: s;
+            }
+
+            Text {
+                text: "Format: modifiers then one key, e.g. Alt+Space, Ctrl+Shift+D, Cmd+Shift+Semicolon, F5.";
+                font-size: 12.5px;
+                color: Theme.faint;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Pill {
+                    text: "Hold to talk";
+                    selected: Prefs.hotkey-mode == 0;
+                    clicked => {
+                        Prefs.hotkey-mode = 0;
+                        Prefs.changed();
+                    }
+                }
+
+                Pill {
+                    text: "Press to start / stop";
+                    selected: Prefs.hotkey-mode == 1;
+                    clicked => {
+                        Prefs.hotkey-mode = 1;
+                        Prefs.changed();
+                    }
+                }
+            }
+
+            Muted {
+                text: Prefs.hotkey-mode == 0
+                    ? "Hold the keys while you talk; let go to finish. Best for quick messages."
+                    : "Press once to start and again to finish. Best for long thoughts.";
+            }
+
+            Muted {
+                text: "Voice command: select text anywhere, hold the command shortcut and say what to do (“make this friendlier”, “translate to Spanish”). With nothing selected, it writes what you ask for (“reply saying I'll be 10 minutes late”).";
+            }
+        }
+
+        // ---- Recording ----
+        Card {
+            CardTitle {
+                title: "Recording";
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                Check {
+                    text: "Stop by itself after";
+                    checked <=> Prefs.auto-stop;
+                }
+
+                Slider {
+                    width: 200px;
+                    enabled: Prefs.auto-stop;
+                    minimum: 1;
+                    maximum: 8;
+                    step: 0.5;
+                    value <=> Prefs.auto-stop-secs;
+                    changed => {
+                        Prefs.changed();
+                    }
+                }
+
+                Text {
+                    text: Prefs.auto-stop-secs + " s of silence";
+                    color: Prefs.auto-stop ? Theme.text : Theme.faint;
+                    vertical-alignment: center;
+                }
+
+                Rectangle { }
+            }
+
+            Muted {
+                text: "Only in press-to-start mode or when you start from the app. Holding the keys always stops when you let go.";
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: "Longest dictation";
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                }
+
+                Slider {
+                    width: 200px;
+                    minimum: 1;
+                    maximum: 30;
+                    step: 1;
+                    value <=> Prefs.max-minutes;
+                    changed => {
+                        Prefs.changed();
+                    }
+                }
+
+                Text {
+                    text: Math.round(Prefs.max-minutes) + " min";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+
+                Rectangle { }
+            }
+
+            Check {
+                text: "Keep the on-device model loaded so dictation starts instantly";
+                checked <=> Prefs.warm-up;
+            }
+
+            Muted {
+                text: "Uses RAM (about the model's size) while Utter is open. Turn off on low-memory machines.";
+                font-size: 12.5px;
+            }
+        }
+
+        // ---- Smart formatting ----
+        Card {
+            CardTitle {
+                title: "Smart formatting";
+                subtitle: "Utter adapts to what you're doing.";
+            }
+
+            Check {
+                text: "Spoken edits: “new line”, “new paragraph”, “scratch that”";
+                checked <=> Prefs.voice-commands;
+            }
+
+            Check {
+                text: "Pick the writing style from the app you're in (needs AI polish on)";
+                checked <=> Prefs.app-aware;
+            }
+
+            if Prefs.app-aware: VerticalLayout {
+                spacing: 6px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    Text {
+                        width: 200px;
+                        text: "App name contains";
+                        font-size: 12px;
+                        color: Theme.faint;
+                    }
+
+                    Text {
+                        text: "Style";
+                        font-size: 12px;
+                        color: Theme.faint;
+                    }
+                }
+
+                for r[i] in AppState.rules: HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    rule-app := LineEdit {
+                        width: 200px;
+                        text: r.app;
+                        edited(t) => {
+                            AppState.rule-edited(i, t, rule-style.current-index);
+                        }
+                    }
+
+                    rule-style := ComboBox {
+                        width: 150px;
+                        model: AppState.style-names;
+                        current-index: r.style;
+                        selected => {
+                            AppState.rule-edited(i, rule-app.text, self.current-index);
+                        }
+                    }
+
+                    Btn {
+                        text: "✕";
+                        clicked => {
+                            AppState.remove-rule(i);
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    LineEdit {
+                        width: 200px;
+                        placeholder-text: "e.g. notion";
+                        text <=> root.new-rule;
+                    }
+
+                    Btn {
+                        text: "+ Add app";
+                        clicked => {
+                            AppState.add-rule(root.new-rule);
+                            root.new-rule = "";
+                        }
+                    }
+
+                    Btn {
+                        text: "Reset to defaults";
+                        clicked => {
+                            AppState.reset-rules();
+                        }
+                    }
+                }
+
+                Muted {
+                    text: "Apps not listed use the style picked on the Dictate page.";
+                }
+            }
+        }
+
+        // ---- Snippets ----
+        Card {
+            CardTitle {
+                title: "Snippets";
+                subtitle: "Say a phrase, get saved text. Great for links, addresses and sign-offs.";
+            }
+
+            for s[i] in AppState.snippets: HorizontalLayout {
+                spacing: 10px;
+                trig := LineEdit {
+                    width: 180px;
+                    text: s.trigger;
+                    edited(t) => {
+                        AppState.snippet-edited(i, t, body.text);
+                    }
+                }
+
+                Text {
+                    text: "→";
+                    color: Theme.faint;
+                    vertical-alignment: center;
+                }
+
+                body := LineEdit {
+                    text: s.text;
+                    edited(t) => {
+                        AppState.snippet-edited(i, trig.text, t);
+                    }
+                }
+
+                Btn {
+                    text: "✕";
+                    clicked => {
+                        AppState.remove-snippet(i);
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                LineEdit {
+                    width: 180px;
+                    placeholder-text: "my calendar link";
+                    text <=> root.new-trigger;
+                }
+
+                Text {
+                    text: "→";
+                    color: Theme.faint;
+                    vertical-alignment: center;
+                }
+
+                LineEdit {
+                    placeholder-text: "https://cal.com/you/30min";
+                    text <=> root.new-text;
+                }
+
+                Btn {
+                    text: "+ Add";
+                    clicked => {
+                        if root.new-trigger != "" && root.new-text != "" {
+                            AppState.add-snippet(root.new-trigger, root.new-text);
+                            root.new-trigger = "";
+                            root.new-text = "";
+                        }
+                    }
+                }
+            }
+
+            Muted {
+                text: "Say just the phrase to insert the text, or use it inside a sentence.";
+            }
+        }
+
+        // ---- Microphone & language ----
+        Card {
+            CardTitle {
+                title: "Microphone & language";
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                ComboBox {
+                    width: 320px;
+                    model: AppState.mics;
+                    current-index <=> Prefs.mic;
+                    selected => {
+                        Prefs.changed();
+                    }
+                }
+
+                Btn {
+                    text: "↻ Refresh";
+                    clicked => {
+                        AppState.refresh-mics();
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                ComboBox {
+                    width: 320px;
+                    model: AppState.languages;
+                    current-index <=> Prefs.language;
+                    selected => {
+                        Prefs.changed();
+                    }
+                }
+            }
+
+            Muted {
+                text: "Setting your language is a little faster and more accurate than auto-detect. English-only (.en) models always use English.";
+            }
+        }
+
+        // ---- Output ----
+        Card {
+            CardTitle {
+                title: "When you finish talking";
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Pill {
+                    text: "Paste into the app";
+                    selected: Prefs.output == 0;
+                    clicked => {
+                        Prefs.output = 0;
+                        Prefs.changed();
+                    }
+                }
+
+                Pill {
+                    text: "Type it out";
+                    selected: Prefs.output == 1;
+                    clicked => {
+                        Prefs.output = 1;
+                        Prefs.changed();
+                    }
+                }
+
+                Pill {
+                    text: "Copy only";
+                    selected: Prefs.output == 2;
+                    clicked => {
+                        Prefs.output = 2;
+                        Prefs.changed();
+                    }
+                }
+            }
+
+            Muted {
+                text: Prefs.output == 0 ? "Fastest. Briefly uses your clipboard, then puts back what was there."
+                    : Prefs.output == 1 ? "Types character by character. Slower, but never touches the clipboard."
+                    : "Puts the text on your clipboard. You paste it where you like.";
+            }
+
+            if Prefs.output == 0: Check {
+                text: "Restore my clipboard after pasting";
+                checked <=> Prefs.restore-clipboard;
+            }
+            Check {
+                text: "Play a soft sound when recording starts and stops";
+                checked <=> Prefs.sounds;
+            }
+
+            Check {
+                text: "Show a floating “Listening” pill while dictating";
+                checked <=> Prefs.overlay;
+            }
+        }
+
+        // ---- Vocabulary ----
+        Card {
+            CardTitle {
+                title: "Your vocabulary";
+                subtitle: "Names, products and jargon Utter should spell right.";
+            }
+
+            TextEdit {
+                height: 80px;
+                placeholder-text: "e.g. Priya, Acme Cloud, Tauri, Slint, Kubernetes, PostgreSQL, OKRs";
+                text <=> Prefs.vocabulary;
+                edited => {
+                    Prefs.changed();
+                }
+            }
+
+            Muted {
+                text: "Used as a hint for Whisper and the AI. Comma-separated works best.";
+            }
+        }
+
+        // ---- Keys ----
+        Card {
+            HorizontalLayout {
+                CardTitle {
+                    title: "API keys";
+                    subtitle: "Only needed for cloud engines. Bring your own; Utter has no servers.";
+                }
+
+                Rectangle { }
+
+                CheckBox {
+                    text: "Show";
+                    checked <=> root.reveal-keys;
+                }
+            }
+
+            KeyRow {
+                name: "OpenRouter";
+                value <=> Prefs.key-openrouter;
+                hint: "sk-or-…";
+                url: "openrouter.ai/keys";
+                reveal: root.reveal-keys;
+            }
+
+            KeyRow {
+                name: "OpenAI";
+                value <=> Prefs.key-openai;
+                hint: "sk-…";
+                url: "platform.openai.com/api-keys";
+                reveal: root.reveal-keys;
+            }
+
+            KeyRow {
+                name: "Groq";
+                value <=> Prefs.key-groq;
+                hint: "gsk_…";
+                url: "console.groq.com/keys";
+                reveal: root.reveal-keys;
+            }
+
+            KeyRow {
+                name: "Hugging Face";
+                value <=> Prefs.key-huggingface;
+                hint: "hf_…";
+                url: "huggingface.co/settings/tokens";
+                reveal: root.reveal-keys;
+            }
+
+            KeyRow {
+                name: "Custom server";
+                value <=> Prefs.key-custom;
+                hint: "optional";
+                url: "";
+                reveal: root.reveal-keys;
+            }
+
+            Text {
+                text: "Keys are saved in settings.json in Utter's data folder, readable only by your user account, and sent only to the service they belong to.";
+                font-size: 12px;
+                color: Theme.faint;
+                wrap: word-wrap;
+            }
+        }
+
+        // ---- Meetings ----
+        Card {
+            CardTitle {
+                title: "Meetings";
+            }
+
+            Check {
+                text: "Keep the audio recording (lets you re-transcribe later)";
+                checked <=> Prefs.meeting-save-audio;
+            }
+
+            Check {
+                text: "Write AI notes automatically when a meeting ends";
+                checked <=> Prefs.meeting-auto-notes;
+            }
+
+            Check {
+                text: "Also record the computer's audio (the other people on the call)";
+                checked <=> Prefs.meeting-system-audio;
+            }
+
+            Muted {
+                text: "Labels the transcript “Me” and “Them”. macOS 14.6+ asks for permission the first time. Use headphones so your mic doesn't pick up the call twice.";
+            }
+
+            Check {
+                text: "Notice when a Zoom call starts and offer to take notes";
+                checked <=> Prefs.detect-meetings;
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Text {
+                    text: "Default notes template";
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                }
+
+                ComboBox {
+                    width: 220px;
+                    model: AppState.templates;
+                    current-index <=> Prefs.meeting-template;
+                    selected => {
+                        Prefs.changed();
+                    }
+                }
+            }
+
+            // The last entry in the list is "My template".
+            if Prefs.meeting-template == AppState.templates.length - 1: TextEdit {
+                height: 110px;
+                placeholder-text: "## Summary\n## What the customer asked for\n## Next steps\n- [ ] task — owner";
+                text <=> Prefs.custom-template;
+                edited => {
+                    Prefs.changed();
+                }
+            }
+            if Prefs.meeting-template == AppState.templates.length - 1: Muted {
+                text: "Write the Markdown headings you want, with a hint under each.";
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: "Live transcript every";
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                }
+
+                Slider {
+                    width: 200px;
+                    minimum: 10;
+                    maximum: 60;
+                    step: 1;
+                    value <=> Prefs.chunk-secs;
+                    changed => {
+                        Prefs.changed();
+                    }
+                }
+
+                Text {
+                    text: Math.round(Prefs.chunk-secs) + " s";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+
+                Rectangle { }
+            }
+
+            Muted {
+                text: "Shorter = the live transcript updates sooner. Longer = slightly better accuracy and fewer API calls.";
+            }
+        }
+
+        // ---- App ----
+        Card {
+            CardTitle {
+                title: "App";
+            }
+
+            Check {
+                text: "Keep running in the tray / menu bar when I close the window";
+                checked <=> Prefs.run-in-background;
+            }
+
+            Muted {
+                text: "Your shortcuts keep working with the window closed. Quit from the tray icon.";
+            }
+
+            Check {
+                text: "Open Utter when I log in";
+                checked <=> Prefs.launch-at-login;
+            }
+        }
+
+        // ---- Data ----
+        Card {
+            CardTitle {
+                title: "Your data";
+                subtitle: "Everything stays on this computer unless you pick a cloud engine.";
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                Btn {
+                    text: "Open data folder";
+                    kind: 2;
+                    clicked => {
+                        AppState.open-data-folder();
+                    }
+                }
+
+                Text {
+                    text: AppState.data-dir;
+                    font-family: "monospace";
+                    font-size: 12px;
+                    color: Theme.faint;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+
+            Text {
+                text: "Utter " + AppState.version;
+                font-size: 12px;
+                color: Theme.faint;
+            }
+        }
+    }
+}

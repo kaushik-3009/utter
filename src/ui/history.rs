@@ -1,151 +1,88 @@
 //! Everything you've dictated, searchable, one click to copy again.
 
-use super::UtterApp;
-use super::theme::*;
+use super::{AppState, Ctl, DictationRow, strings};
 use crate::engine::Cmd;
-use eframe::egui::{self, RichText};
+use slint::ComponentHandle;
+use std::rc::Rc;
 
-impl UtterApp {
-    pub(super) fn history_page(&mut self, ui: &mut egui::Ui) {
-        page_header(
-            ui,
-            "History",
-            "Everything you've dictated, kept on this computer only.",
-        );
-
-        let items = self.engine.shared.lock().history.clone();
-        let total_words: usize = items
-            .iter()
-            .filter(|d| d.command.is_none())
-            .map(|d| d.text.split_whitespace().count())
-            .sum();
-        let total_secs: f32 = items.iter().map(|d| d.secs).sum();
-
-        ui.horizontal(|ui| {
-            ui.add(
-                egui::TextEdit::singleline(&mut self.history_search)
-                    .hint_text("🔍  Search your dictations")
-                    .desired_width(320.0),
-            );
-            if !items.is_empty() {
-                chip(ui, &format!("{} dictations", items.len()), ACCENT);
-                chip(ui, &format!("{total_words} words"), ACCENT_2);
-                // Typing averages ~40 wpm; speaking is ~3x faster.
-                let saved_min = (total_words as f32 / 40.0 - total_secs / 60.0).max(0.0);
-                if saved_min >= 1.0 {
-                    chip(ui, &format!("~{saved_min:.0} min saved vs typing"), GREEN);
-                }
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if items.is_empty() {
-                    return;
-                }
-                if self.confirm_clear_history {
-                    if danger_button(ui, "Clear all").clicked() {
-                        self.engine.send(Cmd::ClearHistory);
-                        self.confirm_clear_history = false;
-                    }
-                    if small_button(ui, "Keep").clicked() {
-                        self.confirm_clear_history = false;
-                    }
-                    ui.label(RichText::new("Delete all history?").color(RED));
-                } else if small_button(ui, "Clear history").clicked() {
-                    self.confirm_clear_history = true;
-                }
-            });
-        });
-        ui.add_space(12.0);
-
-        if items.is_empty() {
-            card(ui, |ui| {
-                empty_state(
-                    ui,
-                    "🕘",
-                    "Nothing here yet",
-                    "Your dictations will appear here, newest first.",
-                );
-            });
-            return;
-        }
-
-        let q = self.history_search.trim().to_lowercase();
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                let mut shown = 0;
-                for d in items.iter().filter(|d| {
-                    q.is_empty()
-                        || d.text.to_lowercase().contains(&q)
-                        || d.raw.to_lowercase().contains(&q)
-                        || d.command
-                            .as_deref()
-                            .map(|c| c.to_lowercase().contains(&q))
-                            .unwrap_or(false)
-                        || d.app
-                            .as_deref()
-                            .map(|a| a.to_lowercase().contains(&q))
-                            .unwrap_or(false)
-                }) {
-                    shown += 1;
-                    card(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new(&d.at).size(12.0).color(FAINT));
-                            if d.command.is_some() {
-                                chip(ui, "Command", ACCENT_2);
-                            } else {
-                                chip(ui, d.style.label(), ACCENT);
-                            }
-                            let place = d
-                                .app
-                                .as_deref()
-                                .map(|a| format!(" · {a}"))
-                                .unwrap_or_default();
-                            ui.label(
-                                RichText::new(format!("{:.1}s · {}{place}", d.secs, d.engine))
-                                    .size(12.0)
-                                    .color(FAINT),
-                            );
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    if small_button(ui, "🗑").on_hover_text("Delete").clicked() {
-                                        self.engine.send(Cmd::DeleteDictation(d.id));
-                                    }
-                                    if small_button(ui, "Copy").clicked() {
-                                        ui.ctx().copy_text(d.text.clone());
-                                    }
-                                    if !d.raw.is_empty() && d.raw != d.text {
-                                        let showing = self.show_raw == Some(d.id);
-                                        if small_button(
-                                            ui,
-                                            match (showing, d.command.is_some()) {
-                                                (true, _) => "Hide original",
-                                                (false, true) => "Selected text",
-                                                (false, false) => "Original",
-                                            },
-                                        )
-                                        .clicked()
-                                        {
-                                            self.show_raw = if showing { None } else { Some(d.id) };
-                                        }
-                                    }
-                                },
-                            );
-                        });
-                        if let Some(cmd) = &d.command {
-                            ui.label(RichText::new(format!("“{cmd}”")).italics().color(ACCENT));
-                        }
-                        ui.label(RichText::new(&d.text).color(TEXT));
-                        if self.show_raw == Some(d.id) {
-                            ui.add_space(2.0);
-                            ui.label(RichText::new(&d.raw).italics().color(MUTED));
-                        }
-                    });
-                    ui.add_space(8.0);
-                }
-                if shown == 0 {
-                    empty_state(ui, "🔍", "No matches", "Try a different word.");
-                }
-            });
+pub(super) fn wire(ctl: &Rc<Ctl>) {
+    let state = ctl.app.global::<AppState>();
+    {
+        let c = ctl.clone();
+        state.on_history_search_changed(move || refresh(&c));
     }
+    {
+        let c = ctl.clone();
+        state.on_delete_dictation(move |id| {
+            if let Ok(id) = id.parse::<i64>() {
+                c.send(Cmd::DeleteDictation(id));
+            }
+        });
+    }
+    {
+        let c = ctl.clone();
+        state.on_clear_history(move || c.send(Cmd::ClearHistory));
+    }
+}
+
+pub(super) fn refresh(ctl: &Ctl) {
+    let state = ctl.app.global::<AppState>();
+    let items = ctl.engine.shared.lock().history.clone();
+
+    let total_words: usize = items
+        .iter()
+        .filter(|d| d.command.is_none())
+        .map(|d| d.text.split_whitespace().count())
+        .sum();
+    let total_secs: f32 = items.iter().map(|d| d.secs).sum();
+    let mut chips = Vec::new();
+    if !items.is_empty() {
+        chips.push(format!("{} dictations", items.len()));
+        chips.push(format!("{total_words} words"));
+        // Typing averages ~40 wpm; speaking is ~3x faster.
+        let saved_min = (total_words as f32 / 40.0 - total_secs / 60.0).max(0.0);
+        if saved_min >= 1.0 {
+            chips.push(format!("~{saved_min:.0} min saved vs typing"));
+        }
+    }
+    state.set_history_total(items.len() as i32);
+
+    let q = state.get_history_search().trim().to_lowercase();
+    let rows: Vec<DictationRow> = items
+        .iter()
+        .filter(|d| {
+            q.is_empty()
+                || d.text.to_lowercase().contains(&q)
+                || d.raw.to_lowercase().contains(&q)
+                || d.command
+                    .as_deref()
+                    .is_some_and(|c| c.to_lowercase().contains(&q))
+                || d.app
+                    .as_deref()
+                    .is_some_and(|a| a.to_lowercase().contains(&q))
+        })
+        .map(|d| {
+            let place = d
+                .app
+                .as_deref()
+                .map(|a| format!(" · {a}"))
+                .unwrap_or_default();
+            DictationRow {
+                id: d.id.to_string().into(),
+                at: d.at.as_str().into(),
+                text: d.text.as_str().into(),
+                raw: d.raw.as_str().into(),
+                command: d.command.clone().unwrap_or_default().into(),
+                has_raw: !d.raw.is_empty() && d.raw != d.text,
+                style: d.style.label().into(),
+                meta: format!("{:.1}s · {}{place}", d.secs, d.engine).into(),
+            }
+        })
+        .collect();
+
+    let mut st = ctl.st.borrow_mut();
+    st.lists
+        .history_chips
+        .set(strings(chips), |m| state.set_history_chips(m));
+    st.lists.history.set(rows, |m| state.set_history(m));
 }

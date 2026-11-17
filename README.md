@@ -2,7 +2,7 @@
 
 **Talk instead of type, in any app. Record meetings and get notes that build on your own.**
 
-Utter is a desktop app for macOS and Windows, written in Rust with [egui](https://github.com/emilk/egui). Think Wispr Flow and Granola in one small, private, bring-your-own-key app.
+Utter is a desktop app for macOS and Windows, written in Rust with [Slint](https://slint.dev) for the interface. Think Wispr Flow and Granola in one small, private, bring-your-own-key app.
 
 ### Dictation (Wispr Flow-style)
 - **Works everywhere.** Hold a shortcut (⌥ Space on Mac), speak, and let go. The text is pasted wherever your cursor is: Slack, VS Code, ChatGPT, your terminal.
@@ -28,7 +28,7 @@ Utter is a desktop app for macOS and Windows, written in Rust with [egui](https:
 
 ## Tonight: build and test
 
-> ⚠️ **None of this code has been compiled yet.** It was written against the exact source of each library version (eframe 0.37, cpal 0.18, whisper-rs 0.16, tray-icon 0.26, and so on), and `cargo fmt` passes, but expect a handful of compile errors on the first build. Paste them into Claude; they're usually quick fixes.
+> ⚠️ **None of this code has been compiled yet.** It was written against the exact source of each library version (Slint 1.18, cpal 0.18, whisper-rs 0.16, and so on), but expect a handful of compile errors on the first build. Paste them into Claude; they're usually quick fixes.
 
 ### 1. One-time setup (≈5 min)
 
@@ -107,9 +107,9 @@ With `cargo run`, these permissions go to **your terminal app**. Restart the ter
 
 ### Known unknowns to verify tonight
 
-1. **Overlay focus.** The pill uses `with_active(false)`. If pastes land in the wrong window, turn the overlay off and tell Claude.
+1. **Overlay focus.** The pill is its own Slint window, created with winit's `with_active(false)` (and no taskbar button on Windows). If pastes land in the wrong window, turn the overlay off and tell Claude.
 2. **Key-release on macOS.** "Hold to talk" needs key-up events. If recording never stops, use press-to-start mode.
-3. **Menu-bar mode.** Closing the window *minimises* it (rather than hiding it), so egui keeps running and the pill still shows. Check that "Open Utter" brings it back.
+3. **Tray / menu-bar mode.** Closing the window hides it; the event loop keeps running for the tray icon, the shortcuts and the pill. Check that "Open Utter" brings it back.
 4. **System audio.** Uses cpal's loopback: WASAPI on Windows, Core Audio taps on macOS 14.6+. On older macOS it falls back to the mic only and shows a note.
 5. **Voice commands** copy your selection by pressing ⌘C. In apps that block that, it behaves as if nothing was selected.
 6. **OpenRouter audio** (`input_audio`) and the **Hugging Face router URL** are best guesses. Model names age quickly; you can type any id.
@@ -143,11 +143,13 @@ With `cargo run`, these permissions go to **your terminal app**. Restart the ter
 | `src/detect.rs` | Notices Zoom calls |
 | `src/output.rs` | Paste, type or copy; grab the selection; sounds; notifications; error log |
 | `src/hotkey.rs` | Three global shortcuts |
-| `src/tray.rs`, `src/autostart.rs` | Menu-bar icon; launch at login |
+| `src/autostart.rs` | Launch at login |
 | `src/models.rs` | Whisper model catalog and Hugging Face downloads |
 | `src/storage.rs` | History and meetings on disk; Markdown export; search |
 | `src/config.rs` | Settings, app rules, provider presets |
-| `src/ui/` | Pages (Dictate, Meetings, History, Models, Settings), theme, overlay |
+| `ui/*.slint` | The interface in Slint markup: theme and widgets, the five pages, the floating pill, the tray menu |
+| `src/ui/` | The Rust side of the interface: copies engine state into the window and handles its buttons |
+| `build.rs` | Compiles the `.slint` files at build time |
 
 ## Ideas for next
 

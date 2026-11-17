@@ -1,4 +1,15 @@
-//! The window: sidebar, pages, toasts and the floating "listening" pill.
+//! The window, built with Slint (the layout lives in `ui/*.slint`).
+//!
+//! How it fits together:
+//! - `Prefs` (a Slint global) mirrors the saved `Settings`. Widgets edit it and
+//!   call `Prefs.changed()`; we read it back, apply side effects and save.
+//! - `AppState` (another global) holds what we show. A timer copies the
+//!   engine's `Shared` state into it: cheap status every tick, and the lists
+//!   only when the engine says something changed.
+//! - The tray icon and the floating "listening" pill are separate Slint
+//!   components (`UtterTray`, `Overlay`).
+
+slint::include_modules!();
 
 mod dictate;
 mod history;
@@ -6,89 +17,171 @@ mod markdown;
 mod meetings;
 mod models_page;
 mod settings_page;
-pub mod theme;
 
-use crate::config::{Settings, SttProvider};
-use crate::engine::{Cmd, Engine, Phase, Toast, ToastKind};
+use crate::config::{HotkeyMode, LlmProvider, OutputMode, Settings, SttProvider, WritingStyle};
+use crate::engine::{self, Cmd, Engine, Phase, ToastKind};
 use crate::hotkey::{self, Action, Hotkeys};
-use crate::{autostart, transcribe, tray};
-use eframe::egui::{
-    self, Align, Align2, Color32, CornerRadius, Frame, Layout, Margin, RichText, Stroke,
-    ViewportBuilder, ViewportId, pos2, vec2,
-};
+use crate::{autostart, templates, transcribe};
+use parking_lot::Mutex;
+use slint::winit_030::{WinitWindowAccessor, winit};
+use slint::{CloseRequestResponse, ComponentHandle, ModelRc, SharedString, VecModel};
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
-use std::time::Instant;
-use theme::*;
+use std::time::{Duration, Instant};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Page {
-    Dictate,
-    Meetings,
-    History,
-    Models,
-    Settings,
+thread_local! {
+    /// Set while the overlay window is being created, so the winit hook
+    /// below can give that one window its special attributes.
+    static CREATING_OVERLAY: Cell<bool> = const { Cell::new(false) };
 }
 
-pub struct UtterApp {
+/// Window attributes for the floating pill: no frame, always on top, never
+/// takes focus from the app you're dictating into, and no taskbar button.
+fn overlay_attributes(attrs: winit::window::WindowAttributes) -> winit::window::WindowAttributes {
+    let attrs = attrs
+        .with_active(false)
+        .with_decorations(false)
+        .with_resizable(false)
+        .with_transparent(true)
+        .with_window_level(winit::window::WindowLevel::AlwaysOnTop);
+    #[cfg(target_os = "windows")]
+    let attrs = {
+        use winit::platform::windows::WindowAttributesExtWindows;
+        attrs.with_skip_taskbar(true)
+    };
+    attrs
+}
+
+/// Opens the window and runs until the user quits.
+pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
+    slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .with_winit_window_attributes_hook(|attrs| {
+            if CREATING_OVERLAY.with(Cell::get) {
+                overlay_attributes(attrs)
+            } else {
+                attrs
+            }
+        })
+        .select()?;
+
+    let ctl = Ctl::new()?;
+    ctl.wire();
+    ctl.push_prefs(&ctl.settings());
+    ctl.rebuild_all();
+    ctl.tick();
+
+    let timer = slint::Timer::default();
+    {
+        let ctl = ctl.clone();
+        timer.start(
+            slint::TimerMode::Repeated,
+            Duration::from_millis(50),
+            move || ctl.tick(),
+        );
+    }
+
+    let settings = ctl.settings();
+    let hidden = start_hidden && settings.run_in_background && ctl.tray.is_some();
+    if !hidden {
+        ctl.app.show()?;
+    }
+    slint::run_event_loop_until_quit()?;
+    let _ = ctl.overlay.hide();
+    Ok(())
+}
+
+/// Everything the UI needs, shared by all the callbacks.
+pub(crate) struct Ctl {
+    app: AppWindow,
+    overlay: Overlay,
+    tray: Option<UtterTray>,
     engine: Engine,
-    hotkeys: Hotkeys,
-    page: Page,
+    hotkeys: RefCell<Hotkeys>,
+    /// Set by the engine whenever `Shared` changes.
+    dirty: Arc<AtomicBool>,
+    st: RefCell<UiState>,
+}
 
-    // Per-page UI state
-    meeting_title: String,
-    /// "My notes" typed while a meeting records; sent along when it stops.
-    live_notes: String,
-    meeting_search: String,
-    ask_buf: String,
-    /// Editing a saved meeting's "My notes": (meeting id, text).
-    my_notes_edit: Option<(String, String)>,
-    selected_meeting: Option<String>,
-    meeting_tab: MeetingTab,
-    rename_buf: Option<String>,
-    confirm_delete_meeting: Option<String>,
-    show_timestamps: bool,
-
-    history_search: String,
-    confirm_clear_history: bool,
-    show_raw: Option<i64>,
-
-    custom_repo: String,
-    custom_file: String,
-    custom_error: Option<String>,
-
-    hotkey_bufs: HashMap<Action, String>,
-    hotkey_feedback: HashMap<Action, (bool, String)>,
+#[derive(Default)]
+struct UiState {
+    /// Microphone names; the combo box shows "System default" first.
     devices: Vec<String>,
-    reveal_keys: bool,
-    new_rule_app: String,
-    new_snippet: (String, String),
-
-    // Menu-bar icon & background mode
-    tray: Option<tray::Tray>,
-    tray_tried: bool,
-    quit: tray::QuitFlag,
-    /// Launched at login with --background: start tucked away.
-    start_hidden: bool,
-    first_frame: bool,
+    /// Language codes in the order the combo box shows them.
+    language_codes: Vec<String>,
+    hotkey_feedback: HashMap<Action, (bool, String)>,
+    custom_error: Option<String>,
+    /// What the overlay currently shows (None = hidden).
+    overlay_phase: Option<Phase>,
+    last_page: Option<Page>,
+    /// The chat last shown (meeting id + message texts).
+    chat_key: Vec<SharedString>,
+    lists: Lists,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum MeetingTab {
-    Notes,
-    MyNotes,
-    Transcript,
-    Ask,
+/// The last value pushed for each list, so we only replace a model (which
+/// rebuilds its rows and drops keyboard focus) when its content changed.
+#[derive(Default)]
+struct Lists {
+    toasts: Cached<Toast>,
+    stats: Cached<Stat>,
+    history: Cached<DictationRow>,
+    history_chips: Cached<SharedString>,
+    meetings: Cached<MeetingRow>,
+    live_segments: Cached<SegmentRow>,
+    notes: Cached<MdLine>,
+    my_notes: Cached<MdLine>,
+    transcript: Cached<SegmentRow>,
+    catalog: Cached<ModelRow>,
+    custom_models: Cached<ModelRow>,
+    stt_suggestions: Cached<SharedString>,
+    llm_suggestions: Cached<SharedString>,
+    shortcuts: Cached<ShortcutRow>,
+    rules: Cached<RuleRow>,
+    snippets: Cached<SnippetRow>,
+    mics: Cached<SharedString>,
 }
 
-impl UtterApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, start_hidden: bool) -> Self {
-        theme::apply(&cc.egui_ctx);
+pub(crate) struct Cached<T>(Option<Vec<T>>);
 
+impl<T> Default for Cached<T> {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+
+impl<T: Clone + PartialEq + 'static> Cached<T> {
+    /// Calls `apply` with a fresh model only if `new` differs from last time.
+    fn set(&mut self, new: Vec<T>, apply: impl FnOnce(ModelRc<T>)) {
+        if self.0.as_ref() != Some(&new) {
+            apply(model(new.clone()));
+            self.0 = Some(new);
+        }
+    }
+
+    /// Record a change the UI already shows (e.g. text typed into a row),
+    /// so the next refresh doesn't rebuild the rows under the cursor.
+    fn patch(&mut self, f: impl FnOnce(&mut Vec<T>)) {
+        if let Some(v) = self.0.as_mut() {
+            f(v);
+        }
+    }
+}
+
+pub(crate) fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(v))
+}
+
+pub(crate) fn strings<S: Into<SharedString>>(items: impl IntoIterator<Item = S>) -> Vec<SharedString> {
+    items.into_iter().map(Into::into).collect()
+}
+
+impl Ctl {
+    fn new() -> Result<Rc<Self>, slint::PlatformError> {
         let settings = Settings::load();
-        let onboarded = settings.onboarded;
         let shortcuts = [
             (Action::Dictate, settings.hotkey.clone()),
             (Action::Command, settings.command_hotkey.clone()),
@@ -98,405 +191,627 @@ impl UtterApp {
             // Re-point it at this copy of the app, in case it moved.
             let _ = autostart::set(true);
         }
-        let settings = Arc::new(parking_lot::Mutex::new(settings));
+        let settings = Arc::new(Mutex::new(settings));
 
-        let engine = Engine::start(cc.egui_ctx.clone(), settings);
-        // Must happen on the main thread (macOS).
+        let dirty = Arc::new(AtomicBool::new(true));
+        let notify: engine::Notify = {
+            let dirty = dirty.clone();
+            Arc::new(move || dirty.store(true, Ordering::Relaxed))
+        };
+        let engine = Engine::start(notify, settings);
+
+        let app = AppWindow::new()?;
+        // Make sure the main window exists before the overlay flag is set.
+        let _ = app.window().scale_factor();
+
+        // Global shortcuts: main thread, once the event loop exists (macOS).
         let mut hotkeys = Hotkeys::new(engine.tx.clone());
-        let mut hotkey_bufs = HashMap::new();
         let mut hotkey_feedback = HashMap::new();
         for (action, text) in shortcuts {
             if let Err(e) = hotkeys.apply(action, &text) {
                 hotkey_feedback.insert(action, (false, e));
             }
-            hotkey_bufs.insert(action, text);
         }
 
-        Self {
-            engine,
-            hotkeys,
-            page: Page::Dictate,
-            meeting_title: String::new(),
-            live_notes: String::new(),
-            meeting_search: String::new(),
-            ask_buf: String::new(),
-            my_notes_edit: None,
-            selected_meeting: None,
-            meeting_tab: MeetingTab::Notes,
-            rename_buf: None,
-            confirm_delete_meeting: None,
-            show_timestamps: true,
-            history_search: String::new(),
-            confirm_clear_history: false,
-            show_raw: None,
-            custom_repo: String::new(),
-            custom_file: String::new(),
-            custom_error: None,
-            hotkey_bufs,
+        CREATING_OVERLAY.with(|c| c.set(true));
+        let overlay = Overlay::new();
+        let overlay = overlay.inspect(|o| {
+            // Creates the window (and runs the attributes hook) right now.
+            let _ = o.window().scale_factor();
+        });
+        CREATING_OVERLAY.with(|c| c.set(false));
+        let overlay = overlay?;
+
+        let tray = match UtterTray::new() {
+            Ok(t) => Some(t),
+            Err(e) => {
+                eprintln!("No tray icon: {e}");
+                None
+            }
+        };
+
+        let st = UiState {
+            devices: crate::audio::input_device_names(),
             hotkey_feedback,
-            devices: Vec::new(),
-            reveal_keys: !onboarded,
-            new_rule_app: String::new(),
-            new_snippet: (String::new(), String::new()),
-            tray: None,
-            tray_tried: false,
-            quit: Arc::new(AtomicBool::new(false)),
-            start_hidden,
-            first_frame: true,
-        }
+            ..Default::default()
+        };
+
+        Ok(Rc::new(Self {
+            app,
+            overlay,
+            tray,
+            engine,
+            hotkeys: RefCell::new(hotkeys),
+            dirty,
+            st: RefCell::new(st),
+        }))
+    }
+
+    fn state(&self) -> AppState<'_> {
+        self.app.global::<AppState>()
+    }
+
+    fn prefs(&self) -> Prefs<'_> {
+        self.app.global::<Prefs>()
+    }
+
+    pub(crate) fn settings(&self) -> Settings {
+        self.engine.settings.lock().clone()
+    }
+
+    pub(crate) fn send(&self, cmd: Cmd) {
+        self.engine.send(cmd);
     }
 
     /// Shows a toast from the UI side.
-    fn toast(&self, kind: ToastKind, text: impl Into<String>) {
+    pub(crate) fn toast(&self, kind: ToastKind, text: impl Into<String>) {
         let mut s = self.engine.shared.lock();
-        s.toasts.push(Toast {
+        s.toasts.push(engine::Toast {
             text: text.into(),
             kind,
             at: Instant::now(),
         });
+        drop(s);
+        self.dirty.store(true, Ordering::Relaxed);
     }
 
-    /// Menu-bar icon (created once, on the main thread, after the event loop started).
-    fn ensure_tray(&mut self, ctx: &egui::Context, wanted: bool) {
-        if !wanted || self.tray_tried {
+    pub(crate) fn copy(&self, text: &str) {
+        match crate::output::set_clipboard(text) {
+            Ok(()) => self.toast(ToastKind::Success, "Copied."),
+            Err(e) => self.toast(ToastKind::Error, format!("Couldn't copy: {e}")),
+        }
+    }
+
+    /// Ask for a full refresh on the next tick.
+    pub(crate) fn mark_dirty(&self) {
+        self.dirty.store(true, Ordering::Relaxed);
+    }
+
+    pub(crate) fn go(&self, page: Page) {
+        self.state().set_page(page);
+    }
+
+    fn show_window(&self) {
+        let _ = self.app.show();
+        self.app.window().set_minimized(false);
+        self.app.window().with_winit_window(|w| w.focus_window());
+    }
+
+    // -----------------------------------------------------------------------
+    // Settings <-> Prefs
+    // -----------------------------------------------------------------------
+
+    /// Copies the settings into the `Prefs` global the widgets bind to.
+    pub(crate) fn push_prefs(&self, s: &Settings) {
+        let p = self.prefs();
+        p.set_polish(s.polish);
+        p.set_style(index_of(&WritingStyle::ALL, &s.style));
+        p.set_hotkey_mode(match s.hotkey_mode {
+            HotkeyMode::Hold => 0,
+            HotkeyMode::Toggle => 1,
+        });
+        p.set_voice_commands(s.voice_commands);
+        p.set_app_aware(s.app_aware);
+        p.set_auto_stop(s.auto_stop_silence_secs > 0.0);
+        p.set_auto_stop_secs(if s.auto_stop_silence_secs > 0.0 {
+            s.auto_stop_silence_secs
+        } else {
+            2.5
+        });
+        p.set_max_minutes((s.max_dictation_secs / 60).max(1) as f32);
+        p.set_warm_up(s.warm_up);
+
+        p.set_output(match s.output {
+            OutputMode::Paste => 0,
+            OutputMode::Type => 1,
+            OutputMode::CopyOnly => 2,
+        });
+        p.set_restore_clipboard(s.restore_clipboard);
+        p.set_sounds(s.sounds);
+        p.set_overlay(s.overlay);
+
+        {
+            let mut st = self.st.borrow_mut();
+            if let Some(d) = &s.input_device {
+                if !st.devices.contains(d) {
+                    st.devices.push(d.clone());
+                }
+            }
+            let mut mics = vec![SharedString::from("System default")];
+            mics.extend(st.devices.iter().map(SharedString::from));
+            let state = self.state();
+            st.lists.mics.set(mics, |m| state.set_mics(m));
+            let mic = s
+                .input_device
+                .as_ref()
+                .and_then(|d| st.devices.iter().position(|x| x == d))
+                .map(|i| i as i32 + 1)
+                .unwrap_or(0);
+            p.set_mic(mic);
+
+            if st.language_codes.is_empty() {
+                st.language_codes = settings_page::LANGUAGES
+                    .iter()
+                    .map(|(c, _)| c.to_string())
+                    .collect();
+            }
+            if !st.language_codes.contains(&s.language) {
+                st.language_codes.push(s.language.clone());
+            }
+            let names: Vec<SharedString> = st
+                .language_codes
+                .iter()
+                .map(|c| settings_page::language_name(c).into())
+                .collect();
+            self.state().set_languages(model(names));
+            p.set_language(
+                st.language_codes
+                    .iter()
+                    .position(|c| c == &s.language)
+                    .unwrap_or(0) as i32,
+            );
+        }
+        p.set_vocabulary(s.vocabulary.as_str().into());
+
+        p.set_stt_provider(index_of(&SttProvider::ALL, &s.stt_provider));
+        p.set_stt_model(s.stt_model.as_str().into());
+        p.set_stt_base_url(s.stt_base_url.as_str().into());
+        p.set_llm_provider(index_of(&LlmProvider::ALL, &s.llm_provider));
+        p.set_llm_model(s.llm_model.as_str().into());
+        p.set_llm_base_url(s.llm_base_url.as_str().into());
+
+        p.set_key_openrouter(s.keys.openrouter.as_str().into());
+        p.set_key_openai(s.keys.openai.as_str().into());
+        p.set_key_groq(s.keys.groq.as_str().into());
+        p.set_key_huggingface(s.keys.huggingface.as_str().into());
+        p.set_key_custom(s.keys.custom.as_str().into());
+
+        p.set_meeting_save_audio(s.meeting_save_audio);
+        p.set_meeting_auto_notes(s.meeting_auto_notes);
+        p.set_meeting_system_audio(s.meeting_system_audio);
+        p.set_detect_meetings(s.detect_meetings);
+        p.set_meeting_template(template_index(&s.meeting_template));
+        p.set_custom_template(s.custom_template.as_str().into());
+        p.set_chunk_secs(s.meeting_chunk_secs as f32);
+
+        p.set_run_in_background(s.run_in_background);
+        p.set_launch_at_login(s.launch_at_login);
+        p.set_onboarded(s.onboarded);
+    }
+
+    /// Reads `Prefs` back into a copy of `base`.
+    fn read_prefs(&self, base: &Settings) -> Settings {
+        let p = self.prefs();
+        let mut s = base.clone();
+        s.polish = p.get_polish();
+        s.style = pick(&WritingStyle::ALL, p.get_style(), s.style);
+        s.hotkey_mode = if p.get_hotkey_mode() == 1 {
+            HotkeyMode::Toggle
+        } else {
+            HotkeyMode::Hold
+        };
+        s.voice_commands = p.get_voice_commands();
+        s.app_aware = p.get_app_aware();
+        s.auto_stop_silence_secs = if p.get_auto_stop() {
+            p.get_auto_stop_secs().clamp(1.0, 8.0)
+        } else {
+            0.0
+        };
+        s.max_dictation_secs = (p.get_max_minutes().round().clamp(1.0, 30.0) as u32) * 60;
+        s.warm_up = p.get_warm_up();
+
+        s.output = match p.get_output() {
+            1 => OutputMode::Type,
+            2 => OutputMode::CopyOnly,
+            _ => OutputMode::Paste,
+        };
+        s.restore_clipboard = p.get_restore_clipboard();
+        s.sounds = p.get_sounds();
+        s.overlay = p.get_overlay();
+
+        {
+            let st = self.st.borrow();
+            let mic = p.get_mic();
+            s.input_device = if mic <= 0 {
+                None
+            } else {
+                st.devices.get(mic as usize - 1).cloned()
+            };
+            if let Some(code) = st.language_codes.get(p.get_language().max(0) as usize) {
+                s.language = code.clone();
+            }
+        }
+        s.vocabulary = p.get_vocabulary().to_string();
+
+        s.stt_provider = pick(&SttProvider::ALL, p.get_stt_provider(), s.stt_provider);
+        s.stt_model = p.get_stt_model().trim().to_string();
+        s.stt_base_url = p.get_stt_base_url().trim().to_string();
+        s.llm_provider = pick(&LlmProvider::ALL, p.get_llm_provider(), s.llm_provider);
+        s.llm_model = p.get_llm_model().trim().to_string();
+        s.llm_base_url = p.get_llm_base_url().trim().to_string();
+
+        s.keys.openrouter = p.get_key_openrouter().trim().to_string();
+        s.keys.openai = p.get_key_openai().trim().to_string();
+        s.keys.groq = p.get_key_groq().trim().to_string();
+        s.keys.huggingface = p.get_key_huggingface().trim().to_string();
+        s.keys.custom = p.get_key_custom().trim().to_string();
+
+        s.meeting_save_audio = p.get_meeting_save_audio();
+        s.meeting_auto_notes = p.get_meeting_auto_notes();
+        s.meeting_system_audio = p.get_meeting_system_audio();
+        s.detect_meetings = p.get_detect_meetings();
+        s.meeting_template = template_id(p.get_meeting_template());
+        s.custom_template = p.get_custom_template().to_string();
+        s.meeting_chunk_secs = p.get_chunk_secs().round().clamp(10.0, 60.0) as u32;
+
+        s.run_in_background = p.get_run_in_background();
+        s.launch_at_login = p.get_launch_at_login();
+        s.onboarded = p.get_onboarded();
+        s
+    }
+
+    /// `Prefs.changed()`: something was edited in the window.
+    fn prefs_changed(&self) {
+        let before = self.settings();
+        let after = self.read_prefs(&before);
+        self.commit(before, after);
+    }
+
+    /// Changes settings from Rust (buttons that set several fields at once).
+    pub(crate) fn update_settings(&self, f: impl FnOnce(&mut Settings)) {
+        let before = self.settings();
+        let mut after = before.clone();
+        f(&mut after);
+        self.commit(before, after);
+        self.push_prefs(&self.settings());
+    }
+
+    /// Saves new settings and applies what has to happen when they change.
+    fn commit(&self, before: Settings, mut after: Settings) {
+        if after == before {
             return;
         }
-        self.tray_tried = true;
-        match tray::Tray::new(ctx, self.engine.tx.clone(), self.quit.clone()) {
-            Ok(t) => self.tray = Some(t),
-            Err(e) => eprintln!("No menu-bar icon: {e}"),
+        if before.stt_provider == SttProvider::Local && after.stt_provider != SttProvider::Local {
+            transcribe::unload_local(); // give the RAM back
         }
+        if after.launch_at_login != before.launch_at_login {
+            if let Err(e) = autostart::set(after.launch_at_login) {
+                after.launch_at_login = before.launch_at_login;
+                self.prefs().set_launch_at_login(before.launch_at_login);
+                self.toast(
+                    ToastKind::Error,
+                    format!("Couldn't change launch at login: {e}"),
+                );
+            }
+        }
+        let warm_up = after.stt_provider == SttProvider::Local
+            && (after.stt_model != before.stt_model || before.stt_provider != SttProvider::Local);
+        *self.engine.settings.lock() = after.clone();
+        if let Err(e) = after.save() {
+            eprintln!("{e}");
+        }
+        if warm_up {
+            self.send(Cmd::WarmUp);
+        }
+        if let Some(tray) = &self.tray {
+            tray.set_shown(after.run_in_background);
+        }
+        self.mark_dirty();
+    }
+
+    // -----------------------------------------------------------------------
+    // Wiring
+    // -----------------------------------------------------------------------
+
+    fn wire(self: &Rc<Self>) {
+        let state = self.state();
+
+        // Static lists.
+        state.set_style_names(model(strings(WritingStyle::ALL.map(|s| s.label()))));
+        state.set_style_hints(model(strings(WritingStyle::ALL.map(|s| s.hint()))));
+        let mut tpl: Vec<SharedString> = strings(templates::TEMPLATES.iter().map(|t| t.name));
+        tpl.push("My template".into());
+        state.set_templates(model(tpl));
+        state.set_llm_names(model(strings(LlmProvider::ALL.map(|p| p.label()))));
+        state.set_stt_choices(model(
+            SttProvider::ALL
+                .iter()
+                .map(|p| ChoiceRow {
+                    title: p.label().into(),
+                    body: p.blurb().into(),
+                    is_private: *p == SttProvider::Local,
+                })
+                .collect(),
+        ));
+        state.set_quick_prompts(model(strings(meetings::QUICK_PROMPTS.iter().copied())));
+        state.set_data_dir(crate::config::data_dir().display().to_string().into());
+        state.set_version(env!("CARGO_PKG_VERSION").into());
+        state.set_local_available(transcribe::local_available());
+
+        {
+            let c = self.clone();
+            self.prefs().on_changed(move || c.prefs_changed());
+        }
+        {
+            let c = self.clone();
+            state.on_copy(move |t| c.copy(&t));
+        }
+        state.on_open_url(|url| {
+            let _ = open::that(url.as_str());
+        });
+
+        dictate::wire(self);
+        meetings::wire(self);
+        history::wire(self);
+        models_page::wire(self);
+        settings_page::wire(self);
+        self.wire_window();
+        self.wire_tray();
     }
 
     /// Closing the window keeps Utter running (shortcuts keep working) when
-    /// "Keep running in the background" is on. "Quit" in the menu really quits.
-    fn handle_close(&mut self, ctx: &egui::Context, settings: &Settings, live: bool) {
-        if !ctx.input(|i| i.viewport().close_requested()) {
-            return;
-        }
-        let quitting = self.quit.load(Ordering::SeqCst);
-        if live {
-            // Never lose a meeting by accident.
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-            self.quit.store(false, Ordering::SeqCst);
-            self.page = Page::Meetings;
-            self.toast(
-                ToastKind::Info,
-                "A meeting is recording. Stop & save it first, then quit.",
-            );
-            return;
-        }
-        if !quitting && settings.run_in_background && self.tray.is_some() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            // Minimised (not hidden): the window keeps running, so the
-            // listening pill still shows while you dictate.
-            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-        }
-    }
-}
-
-impl eframe::App for UtterApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let ctx = ui.ctx().clone();
-        let time = ctx.input(|i| i.time);
-
-        // Work on a copy of the settings; save if anything changed this frame.
-        let before = self.engine.settings.lock().clone();
-        let mut settings = before.clone();
-
-        let (phase, level, live, busy, command_mode) = {
-            let s = self.engine.shared.lock();
-            (
-                s.phase,
-                s.level.get(),
-                s.live.is_some(),
-                !s.downloads.is_empty() || !s.meeting_jobs.is_empty() || !s.asking.is_empty(),
-                s.command_mode,
-            )
-        };
-
-        self.ensure_tray(&ctx, settings.run_in_background);
-        if self.first_frame {
-            self.first_frame = false;
-            if self.start_hidden && self.tray.is_some() {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+    /// "Keep running in the background" is on. "Quit" in the tray really quits.
+    fn wire_window(self: &Rc<Self>) {
+        let c = self.clone();
+        self.app.window().on_close_requested(move || {
+            if c.engine.shared.lock().live.is_some() {
+                // Never lose a meeting by accident.
+                c.go(Page::Meetings);
+                c.toast(
+                    ToastKind::Info,
+                    "A meeting is recording. Stop & save it first, then quit.",
+                );
+                return CloseRequestResponse::KeepWindowShown;
             }
+            if c.settings().run_in_background && c.tray.is_some() {
+                return CloseRequestResponse::HideWindow;
+            }
+            let _ = slint::quit_event_loop();
+            CloseRequestResponse::HideWindow
+        });
+    }
+
+    fn wire_tray(self: &Rc<Self>) {
+        let Some(tray) = &self.tray else { return };
+        tray.set_shown(self.settings().run_in_background);
+        {
+            let c = self.clone();
+            tray.on_open_window(move || c.show_window());
         }
-        self.handle_close(&ctx, &settings, live);
-
-        // Keep animations smooth only while something is happening.
-        let animating = phase != Phase::Idle || live || busy;
-        if animating {
-            ctx.request_repaint_after(Duration::from_millis(33));
-        } else if self.page == Page::Dictate {
-            ctx.request_repaint_after(Duration::from_millis(60)); // gentle "breathing" orb
-        } else {
-            ctx.request_repaint_after(Duration::from_millis(1000));
+        {
+            let c = self.clone();
+            tray.on_toggle_dictation(move || c.send(Cmd::ToggleDictation));
         }
-
-        egui::Panel::left("nav")
-            .exact_size(214.0)
-            .resizable(false)
-            .show_separator_line(false)
-            .frame(
-                Frame::new()
-                    .fill(SIDEBAR)
-                    .inner_margin(Margin::symmetric(12, 18)),
-            )
-            .show(ui, |ui| self.sidebar(ui, &settings, phase, live, time));
-
-        egui::CentralPanel::no_frame()
-            .frame(
-                Frame::new()
-                    .fill(BG)
-                    .inner_margin(Margin::symmetric(30, 24)),
-            )
-            .show(ui, |ui| match self.page {
-                Page::Dictate => self.dictate_page(ui, &mut settings, phase, level, time),
-                Page::Meetings => self.meetings_page(ui, &mut settings, time),
-                Page::History => self.history_page(ui),
-                Page::Models => self.models_page(ui, &mut settings),
-                Page::Settings => self.settings_page(ui, &mut settings),
+        {
+            let c = self.clone();
+            tray.on_toggle_meeting(move || {
+                c.send(Cmd::ToggleMeeting);
+                c.go(Page::Meetings);
+                c.show_window();
             });
-
-        self.draw_toasts(&ctx);
-        if settings.overlay {
-            draw_overlay(&ctx, phase, command_mode, level, time);
         }
-
-        if settings != before {
-            if before.stt_provider == SttProvider::Local
-                && settings.stt_provider != SttProvider::Local
-            {
-                transcribe::unload_local(); // give the RAM back
-            }
-            if settings.launch_at_login != before.launch_at_login {
-                if let Err(e) = autostart::set(settings.launch_at_login) {
-                    settings.launch_at_login = before.launch_at_login;
-                    self.toast(
-                        ToastKind::Error,
-                        format!("Couldn't change launch at login: {e}"),
+        {
+            let c = self.clone();
+            tray.on_copy_last(move || c.send(Cmd::CopyLast));
+        }
+        {
+            let c = self.clone();
+            tray.on_quit(move || {
+                if c.engine.shared.lock().live.is_some() {
+                    c.go(Page::Meetings);
+                    c.show_window();
+                    c.toast(
+                        ToastKind::Info,
+                        "A meeting is recording. Stop & save it first, then quit.",
                     );
+                    return;
                 }
-            }
-            if settings.stt_provider == SttProvider::Local
-                && (settings.stt_model != before.stt_model
-                    || before.stt_provider != SttProvider::Local)
-            {
-                self.engine.send(Cmd::WarmUp);
-            }
-            *self.engine.settings.lock() = settings.clone();
-            if let Err(e) = settings.save() {
-                eprintln!("{e}");
-            }
+                let _ = c.app.hide();
+                let _ = c.overlay.hide();
+                let _ = slint::quit_event_loop();
+            });
         }
     }
 
-    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        // Transparent so the floating pill has no box around it.
-        [0.0, 0.0, 0.0, 0.0]
-    }
-}
+    // -----------------------------------------------------------------------
+    // Refresh
+    // -----------------------------------------------------------------------
 
-impl UtterApp {
-    fn sidebar(
-        &mut self,
-        ui: &mut egui::Ui,
-        settings: &Settings,
-        phase: Phase,
-        live: bool,
-        time: f64,
-    ) {
-        // Brand
-        ui.horizontal(|ui| {
-            ui.add_space(6.0);
-            let (rect, _) = ui.allocate_exact_size(vec2(30.0, 30.0), egui::Sense::hover());
-            let p = ui.painter();
-            p.circle_filled(rect.center(), 15.0, ACCENT);
-            draw_mic(p, rect.center(), 17.0, Color32::WHITE);
-            ui.add_space(4.0);
-            ui.label(RichText::new("Utter").size(20.0).strong().color(TEXT));
-        });
-        ui.add_space(22.0);
+    /// Runs every 50 ms: copies the live status into the window.
+    fn tick(&self) {
+        let settings = self.settings();
+        let state = self.state();
 
-        let rec_dot = (phase == Phase::Recording).then_some(RED);
-        let live_dot = live.then_some(RED);
-        let items = [
-            (Page::Dictate, "🎤", "Dictate", rec_dot),
-            (Page::Meetings, "📝", "Meetings", live_dot),
-            (Page::History, "🕘", "History", None),
-            (Page::Models, "📦", "Models", None),
-            (Page::Settings, "⚙", "Settings", None),
-        ];
-        for (page, icon, label, badge) in items {
-            if nav_item(ui, icon, label, self.page == page, badge).clicked() {
-                self.page = page;
-                if page == Page::Settings && self.devices.is_empty() {
-                    self.devices = crate::audio::input_device_names();
-                }
-            }
-            ui.add_space(2.0);
-        }
-
-        // Status card pinned to the bottom.
-        ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-            Frame::new()
-                .fill(CARD)
-                .stroke(Stroke::new(1.0, BORDER))
-                .corner_radius(CornerRadius::same(12))
-                .inner_margin(Margin::same(12))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    let (dot, text) = match phase {
-                        Phase::Idle if live => (RED, "Recording meeting"),
-                        Phase::Idle => (GREEN, "Ready"),
-                        Phase::Recording if self.engine.shared.lock().command_mode => {
-                            (ACCENT, "Listening for a command…")
-                        }
-                        Phase::Recording => (RED, "Listening…"),
-                        Phase::Transcribing => (ACCENT_2, "Transcribing…"),
-                        Phase::Polishing => (ACCENT, "Polishing…"),
-                    };
-                    ui.horizontal(|ui| {
-                        let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), egui::Sense::hover());
-                        let pulse = if phase == Phase::Idle && !live {
-                            1.0
-                        } else {
-                            ((time * 4.0).sin() as f32 * 0.35 + 0.65).clamp(0.3, 1.0)
-                        };
-                        ui.painter()
-                            .circle_filled(r.center(), 4.5, dot.gamma_multiply(pulse));
-                        ui.label(RichText::new(text).strong().color(TEXT));
-                    });
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new("Dictate").size(12.0).color(FAINT));
-                        kbd(ui, &hotkey::pretty(&settings.hotkey));
-                    });
-                    if !settings.command_hotkey.trim().is_empty() {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.label(RichText::new("Command").size(12.0).color(FAINT));
-                            kbd(ui, &hotkey::pretty(&settings.command_hotkey));
-                        });
-                    }
-                    ui.label(RichText::new(settings.stt_label()).size(12.0).color(MUTED));
-                });
-        });
-    }
-
-    fn draw_toasts(&mut self, ctx: &egui::Context) {
-        let toasts = {
+        let (phase, level, live, command_mode, rec_secs, toasts) = {
             let mut s = self.engine.shared.lock();
             s.toasts.retain(|t| {
                 let life = if t.kind == ToastKind::Error { 8.0 } else { 4.0 };
                 t.at.elapsed().as_secs_f32() < life
             });
-            s.toasts.clone()
+            (
+                s.phase,
+                s.level.get(),
+                s.live.is_some(),
+                s.command_mode,
+                s.recording_since
+                    .map(|t| t.elapsed().as_secs_f32())
+                    .unwrap_or(0.0),
+                s.toasts
+                    .iter()
+                    .map(|t| Toast {
+                        text: t.text.as_str().into(),
+                        kind: match t.kind {
+                            ToastKind::Info => 0,
+                            ToastKind::Success => 1,
+                            ToastKind::Error => 2,
+                        },
+                    })
+                    .collect::<Vec<_>>(),
+            )
         };
-        if toasts.is_empty() {
+
+        state.set_phase(phase_index(phase));
+        state.set_command_mode(command_mode);
+        state.set_level(level);
+        state.set_rec_clock(crate::storage::clock(rec_secs).into());
+        state.set_live(live);
+        let (text, kind) = match phase {
+            Phase::Idle if live => ("Recording meeting", 2),
+            Phase::Idle => ("Ready", 3),
+            Phase::Recording if command_mode => ("Listening for a command…", 0),
+            Phase::Recording => ("Listening…", 2),
+            Phase::Transcribing => ("Transcribing…", 1),
+            Phase::Polishing => ("Polishing…", 0),
+        };
+        state.set_status_text(text.into());
+        state.set_status_kind(kind);
+        self.st
+            .borrow_mut()
+            .lists
+            .toasts
+            .set(toasts, |m| state.set_toasts(m));
+
+        self.update_overlay(&settings, phase, command_mode, level);
+
+        // The live meeting card has a clock and level meters.
+        if live {
+            meetings::refresh_live(self, &settings);
+        }
+
+        let page = state.get_page();
+        let page_changed = self.st.borrow().last_page != Some(page);
+        if self.dirty.swap(false, Ordering::Relaxed) || page_changed {
+            self.st.borrow_mut().last_page = Some(page);
+            self.rebuild(&settings, page);
+        }
+    }
+
+    /// Recomputes the sidebar and the page that's showing.
+    fn rebuild(&self, settings: &Settings, page: Page) {
+        let state = self.state();
+        state.set_dictate_keys(hotkey::pretty(&settings.hotkey).into());
+        state.set_command_keys(if settings.command_hotkey.trim().is_empty() {
+            SharedString::new()
+        } else {
+            hotkey::pretty(&settings.command_hotkey).into()
+        });
+        state.set_stt_label(settings.stt_label().into());
+        state.set_llm_ready(settings.llm_ready());
+
+        match page {
+            Page::Dictate => dictate::refresh(self, settings),
+            Page::Meetings => meetings::refresh(self, settings),
+            Page::History => history::refresh(self),
+            Page::Models => models_page::refresh(self, settings),
+            Page::Settings => settings_page::refresh(self, settings),
+        }
+    }
+
+    fn rebuild_all(&self) {
+        let settings = self.settings();
+        dictate::refresh(self, &settings);
+        meetings::refresh(self, &settings);
+        history::refresh(self);
+        models_page::refresh(self, &settings);
+        settings_page::refresh(self, &settings);
+        self.rebuild(&settings, self.state().get_page());
+    }
+
+    /// Shows the floating pill while dictating (if turned on), hides it otherwise.
+    fn update_overlay(&self, settings: &Settings, phase: Phase, command_mode: bool, level: f32) {
+        let want = (settings.overlay && phase != Phase::Idle).then_some(phase);
+        self.overlay.set_phase(phase_index(phase));
+        self.overlay.set_command_mode(command_mode);
+        self.overlay.set_level(level);
+
+        let mut st = self.st.borrow_mut();
+        if st.overlay_phase.is_some() == want.is_some() {
+            st.overlay_phase = want;
             return;
         }
-        ctx.request_repaint_after(Duration::from_millis(250));
-        egui::Area::new(egui::Id::unique("toasts"))
-            .anchor(Align2::RIGHT_BOTTOM, vec2(-20.0, -20.0))
-            .order(egui::Order::Foreground)
-            .interactable(false)
-            .show(ctx, |ui| {
-                ui.set_max_width(380.0);
-                for t in toasts {
-                    let color = match t.kind {
-                        ToastKind::Info => ACCENT_2,
-                        ToastKind::Success => GREEN,
-                        ToastKind::Error => RED,
-                    };
-                    Frame::new()
-                        .fill(CARD_HI)
-                        .stroke(Stroke::new(1.0, color.gamma_multiply(0.6)))
-                        .corner_radius(CornerRadius::same(12))
-                        .inner_margin(Margin::symmetric(14, 10))
-                        .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                let (r, _) =
-                                    ui.allocate_exact_size(vec2(8.0, 8.0), egui::Sense::hover());
-                                ui.painter().circle_filled(r.center(), 4.0, color);
-                                ui.label(RichText::new(&t.text).color(TEXT));
-                            });
-                        });
-                    ui.add_space(6.0);
-                }
-            });
+        st.overlay_phase = want;
+        drop(st);
+
+        if want.is_none() {
+            let _ = self.overlay.hide();
+            return;
+        }
+        if self.overlay.show().is_err() {
+            return;
+        }
+        // Bottom centre of the screen, clicks pass through to what's below.
+        self.overlay.window().with_winit_window(|w| {
+            let _ = w.set_cursor_hittest(false);
+            let Some(monitor) = w.current_monitor().or_else(|| w.primary_monitor()) else {
+                return;
+            };
+            let scale = monitor.scale_factor();
+            let size = monitor.size();
+            let origin = monitor.position();
+            let (pw, ph) = (250.0 * scale, 46.0 * scale);
+            let x = origin.x as f64 + (size.width as f64 - pw) / 2.0;
+            let y = origin.y as f64 + size.height as f64 - ph - 96.0 * scale;
+            w.set_outer_position(winit::dpi::PhysicalPosition::new(x, y));
+        });
     }
 }
 
-/// A small always-on-top pill near the bottom of the screen while you dictate,
-/// so you can see Utter is listening even when its window is hidden.
-fn draw_overlay(ctx: &egui::Context, phase: Phase, command_mode: bool, level: f32, time: f64) {
-    if phase == Phase::Idle {
-        return;
+pub(crate) fn phase_index(p: Phase) -> i32 {
+    match p {
+        Phase::Idle => 0,
+        Phase::Recording => 1,
+        Phase::Transcribing => 2,
+        Phase::Polishing => 3,
     }
-    let monitor = ctx
-        .input(|i| i.viewport().monitor_size)
-        .unwrap_or(vec2(1440.0, 900.0));
-    let size = vec2(250.0, 46.0);
-    let pos = pos2((monitor.x - size.x) / 2.0, monitor.y - size.y - 96.0);
-
-    let builder = ViewportBuilder::default()
-        .with_title("Utter")
-        .with_inner_size(size)
-        .with_position(pos)
-        .with_decorations(false)
-        .with_transparent(true)
-        .with_resizable(false)
-        .with_always_on_top()
-        .with_taskbar(false)
-        .with_has_shadow(false)
-        .with_active(false) // never steal focus from the app you're dictating into
-        .with_mouse_passthrough(true);
-
-    ctx.show_viewport_immediate(
-        ViewportId::from_hash_of("utter-overlay"),
-        builder,
-        move |ui, _class| {
-            let rect = ui.max_rect();
-            let p = ui.painter();
-            p.rect_filled(
-                rect,
-                CornerRadius::same(23),
-                Color32::from_rgba_unmultiplied(18, 19, 25, 240),
-            );
-            p.rect_stroke(
-                rect.shrink(0.5),
-                CornerRadius::same(23),
-                Stroke::new(1.0, BORDER),
-                egui::StrokeKind::Inside,
-            );
-            let (color, label) = match phase {
-                Phase::Recording if command_mode => (ACCENT, "Command"),
-                Phase::Recording => (RED, "Listening"),
-                Phase::Transcribing => (ACCENT_2, "Transcribing"),
-                Phase::Polishing => (ACCENT, "Polishing"),
-                Phase::Idle => (GREEN, ""),
-            };
-            let dot = pos2(rect.left() + 22.0, rect.center().y);
-            let pulse = ((time * 5.0).sin() as f32 * 0.3 + 0.7).clamp(0.3, 1.0);
-            p.circle_filled(dot, 6.0, color.gamma_multiply(pulse));
-            p.text(
-                pos2(rect.left() + 38.0, rect.center().y),
-                Align2::LEFT_CENTER,
-                label,
-                egui::FontId::proportional(14.0),
-                TEXT,
-            );
-            let bars = egui::Rect::from_min_max(
-                pos2(rect.left() + 136.0, rect.top() + 12.0),
-                pos2(rect.right() - 18.0, rect.bottom() - 12.0),
-            );
-            let lv = if phase == Phase::Recording {
-                level
-            } else {
-                0.15
-            };
-            paint_level_bars(p, bars, lv, time, color);
-        },
-    );
 }
+
+fn index_of<T: PartialEq>(all: &[T], v: &T) -> i32 {
+    all.iter().position(|x| x == v).unwrap_or(0) as i32
+}
+
+fn pick<T: Copy>(all: &[T], i: i32, fallback: T) -> T {
+    usize::try_from(i)
+        .ok()
+        .and_then(|i| all.get(i).copied())
+        .unwrap_or(fallback)
+}
+
+/// Template id → index in the combo box ("custom" is last).
+pub(crate) fn template_index(id: &str) -> i32 {
+    if id == "custom" {
+        return templates::TEMPLATES.len() as i32;
+    }
+    templates::TEMPLATES
+        .iter()
+        .position(|t| t.id == id)
+        .unwrap_or(0) as i32
+}
+
+/// Combo box index → template id.
+pub(crate) fn template_id(i: i32) -> String {
+    match usize::try_from(i).ok().and_then(|i| templates::TEMPLATES.get(i)) {
+        Some(t) => t.id.to_string(),
+        None => "custom".to_string(),
+    }
+}
+

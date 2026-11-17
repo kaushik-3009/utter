@@ -14,12 +14,14 @@ use crate::storage::{self, Dictation, Meeting};
 use crate::transcribe::{self, Segment};
 use crate::{app_context, detect, models, textproc};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
-use eframe::egui;
 use parking_lot::Mutex;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+
+/// Called whenever `Shared` changes, so the UI can refresh.
+pub type Notify = Arc<dyn Fn() + Send + Sync>;
 
 /// Shorter than this and we assume the shortcut was tapped by accident.
 const MIN_DICTATION_SECS: f32 = 0.35;
@@ -140,7 +142,7 @@ pub struct Engine {
 }
 
 impl Engine {
-    pub fn start(ctx: egui::Context, settings: Arc<Mutex<Settings>>) -> Self {
+    pub fn start(notify: Notify, settings: Arc<Mutex<Settings>>) -> Self {
         let shared = Arc::new(Mutex::new(Shared {
             phase: Phase::Idle,
             command_mode: false,
@@ -164,7 +166,7 @@ impl Engine {
         let (tx, rx) = crossbeam_channel::unbounded();
 
         let worker = Worker {
-            ctx,
+            notify,
             shared: shared.clone(),
             settings: settings.clone(),
         };
@@ -198,7 +200,7 @@ impl Engine {
 /// Cheap to clone: handles to everything a background job needs.
 #[derive(Clone)]
 struct Worker {
-    ctx: egui::Context,
+    notify: Notify,
     shared: Arc<Mutex<Shared>>,
     settings: Arc<Mutex<Settings>>,
 }
@@ -384,7 +386,7 @@ impl Worker {
                 storage::save_history(&s.history);
             }
         }
-        self.ctx.request_repaint();
+        (self.notify)();
     }
 
     /// Runs ~8 times a second: auto-stop on silence, the length limit, cleanup.
@@ -438,7 +440,7 @@ impl Worker {
             s.command_mode = false;
         }
         drop(s);
-        self.ctx.request_repaint();
+        (self.notify)();
     }
 
     fn toast(&self, kind: ToastKind, text: impl Into<String>) {
@@ -456,7 +458,7 @@ impl Worker {
             s.toasts.remove(0);
         }
         drop(s);
-        self.ctx.request_repaint();
+        (self.notify)();
     }
 
     fn sound(&self, cue: Cue) {
@@ -474,7 +476,7 @@ impl Worker {
             }
         }
         drop(s);
-        self.ctx.request_repaint();
+        (self.notify)();
     }
 
     fn meeting(&self, id: &str) -> Option<Meeting> {
@@ -522,7 +524,7 @@ impl Worker {
                     last_voice: Instant::now(),
                     app,
                 });
-                self.ctx.request_repaint();
+                (self.notify)();
             }
             Err(e) => {
                 self.sound(Cue::Error);
@@ -813,7 +815,7 @@ impl Worker {
             finishing: false,
             last_error: None,
         });
-        self.ctx.request_repaint();
+        (self.notify)();
 
         // Transcription runs on its own thread so recording never stalls.
         let (job_tx, job_rx) = crossbeam_channel::unbounded::<Job>();
@@ -839,7 +841,7 @@ impl Worker {
                     }
                 }
                 drop(s);
-                tw.ctx.request_repaint();
+                (tw.notify)();
             }
         });
 
@@ -866,7 +868,7 @@ impl Worker {
             if let Some(live) = self.shared.lock().live.as_mut() {
                 live.recorded_secs = tracks[0].recorded_secs();
             }
-            self.ctx.request_repaint();
+            (self.notify)();
         }
 
         // Stop recording, flush the tails.
@@ -880,7 +882,7 @@ impl Worker {
         if let Some(live) = self.shared.lock().live.as_mut() {
             live.finishing = true;
         }
-        self.ctx.request_repaint();
+        (self.notify)();
 
         drop(send);
         drop(job_tx);
@@ -929,7 +931,7 @@ impl Worker {
         if settings.meeting_auto_notes && settings.llm_ready() && !nothing {
             self.generate_notes(&id);
         }
-        self.ctx.request_repaint();
+        (self.notify)();
     }
 
     fn generate_notes(&self, id: &str) {
@@ -937,7 +939,7 @@ impl Worker {
         if !self.shared.lock().meeting_jobs.insert(id.to_string()) {
             return; // already working on it
         }
-        self.ctx.request_repaint();
+        (self.notify)();
         let settings = self.settings.lock().clone();
         let template = if m.template.is_empty() {
             settings.meeting_template.clone()
@@ -977,7 +979,7 @@ impl Worker {
                 self.toast(ToastKind::Error, format!("Couldn't write notes: {e}"));
             }
         }
-        self.ctx.request_repaint();
+        (self.notify)();
     }
 
     fn ask(&self, id: &str, question: String) {
@@ -1040,7 +1042,7 @@ impl Worker {
         if !self.shared.lock().meeting_jobs.insert(id.to_string()) {
             return;
         }
-        self.ctx.request_repaint();
+        (self.notify)();
         let settings = self.settings.lock().clone();
         let chunk_len =
             settings.meeting_chunk_secs.clamp(10, 120) as usize * audio::TARGET_RATE as usize;
@@ -1139,7 +1141,7 @@ impl Worker {
                 }
                 _ => {}
             }
-            self.ctx.request_repaint();
+            (self.notify)();
         }
     }
 
@@ -1167,7 +1169,7 @@ impl Worker {
                 d.progress = progress;
                 d.bytes = bytes;
             }
-            self.ctx.request_repaint();
+            (self.notify)();
         });
 
         match result {

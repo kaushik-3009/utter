@@ -11,7 +11,6 @@ chrono = "0.4.45"
 cpal = "0.18.2"
 crossbeam-channel = "0.5.17"
 dirs = "7.0.0"
-eframe = "0.37.0"
 enigo = "0.6.1"
 global-hotkey = "0.10.0"
 hound = "3.5.1"
@@ -20,8 +19,22 @@ parking_lot = "0.13.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "multipart", "native-tls"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-tray-icon = "0.26.1"
+# The UI toolkit. `~1.18` because the winit extras (used for the floating pill)
+# are an unstable API that can change between minor versions.
+slint = { version = "~1.18.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-femtovg",
+    "renderer-software",
+    "accessibility",
+    "system-tray",
+    "unstable-winit-030",
+] }
 whisper-rs = { version = "0.16.0", optional = true }
+
+[build-dependencies]
+slint-build = "~1.18.1"
 
 [features]
 # On-device Whisper (needs `cmake` to build). Turn off with `--no-default-features`.

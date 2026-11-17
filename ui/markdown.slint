@@ -1,0 +1,32 @@
+// Shows Markdown that Rust has already split into lines (see src/ui/markdown.rs):
+// headings, bullets, tasks, numbered lists and paragraphs.
+
+import { Theme } from "theme.slint";
+import { MdLine } from "state.slint";
+
+export component Markdown inherits VerticalLayout {
+    in property <[MdLine]> lines;
+    spacing: 3px;
+    alignment: start;
+
+    for l in root.lines: HorizontalLayout {
+        padding-left: (l.kind >= 4 && l.kind <= 7) ? (l.indent + 4) * 1px : 0px;
+        padding-top: l.kind == 2 ? 10px : (l.kind == 1 ? 6px : (l.kind == 3 ? 4px : 0px));
+        spacing: 6px;
+
+        if (l.kind >= 4 && l.kind <= 7): Text {
+            text: l.marker;
+            color: l.kind == 6 ? Theme.green : (l.kind == 5 ? Theme.accent-2 : (l.kind == 7 ? Theme.muted : Theme.accent));
+            horizontal-stretch: 0;
+        }
+
+        Text {
+            text: l.text;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+            font-size: l.kind == 1 ? 20px : (l.kind == 2 ? 16.5px : (l.kind == 3 ? 14.5px : (l.kind == 0 ? 4px : 14.5px)));
+            font-weight: l.kind >= 1 && l.kind <= 3 ? 700 : 400;
+            color: l.kind == 2 ? Theme.accent : Theme.text;
+        }
+    }
+}

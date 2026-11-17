@@ -1,55 +1,47 @@
-//! A tiny Markdown renderer, just enough for AI meeting notes:
-//! headings, bullets, checkboxes, numbered lists and paragraphs.
+//! A tiny Markdown parser, just enough for AI meeting notes: headings,
+//! bullets, checkboxes, numbered lists and paragraphs. `ui/markdown.slint`
+//! draws the lines.
 
-use super::theme::*;
-use eframe::egui::{self, RichText};
+use super::MdLine;
 
-pub fn render(ui: &mut egui::Ui, md: &str) {
+pub fn lines(md: &str) -> Vec<MdLine> {
+    let mut out = Vec::new();
     for raw in md.lines() {
         let line = raw.trim_end();
         let trimmed = line.trim_start();
         let indent = (line.len() - trimmed.len()) as f32 * 4.0;
-
-        if trimmed.is_empty() {
-            ui.add_space(4.0);
+        let (kind, marker, text): (i32, String, &str) = if trimmed.is_empty() {
+            (0, String::new(), "")
         } else if let Some(h) = trimmed.strip_prefix("### ") {
-            ui.add_space(4.0);
-            ui.label(RichText::new(plain(h)).size(14.5).strong().color(TEXT));
+            (3, String::new(), h)
         } else if let Some(h) = trimmed.strip_prefix("## ") {
-            ui.add_space(10.0);
-            ui.label(RichText::new(plain(h)).size(16.5).strong().color(ACCENT));
-            ui.add_space(2.0);
+            (2, String::new(), h)
         } else if let Some(h) = trimmed.strip_prefix("# ") {
-            ui.add_space(6.0);
-            ui.label(RichText::new(plain(h)).size(20.0).strong().color(TEXT));
-        } else if let Some(rest) = checkbox(trimmed) {
-            let (done, text) = rest;
-            row(
-                ui,
-                indent,
-                if done { "☑" } else { "☐" },
-                if done { GREEN } else { ACCENT_2 },
-                text,
-            );
+            (1, String::new(), h)
+        } else if let Some((done, text)) = checkbox(trimmed) {
+            if done {
+                (6, "☑".into(), text)
+            } else {
+                (5, "☐".into(), text)
+            }
         } else if let Some(text) = trimmed
             .strip_prefix("- ")
             .or_else(|| trimmed.strip_prefix("* "))
         {
-            row(ui, indent, "•", ACCENT, text);
+            (4, "•".into(), text)
         } else if let Some((num, text)) = numbered(trimmed) {
-            row(ui, indent, &format!("{num}."), MUTED, text);
+            (7, format!("{num}."), text)
         } else {
-            ui.label(RichText::new(plain(trimmed)).color(TEXT));
-        }
+            (8, String::new(), trimmed)
+        };
+        out.push(MdLine {
+            kind,
+            marker: marker.into(),
+            text: plain(text).into(),
+            indent,
+        });
     }
-}
-
-fn row(ui: &mut egui::Ui, indent: f32, marker: &str, color: egui::Color32, text: &str) {
-    ui.horizontal_wrapped(|ui| {
-        ui.add_space(indent + 4.0);
-        ui.label(RichText::new(marker).color(color));
-        ui.label(RichText::new(plain(text)).color(TEXT));
-    });
+    out
 }
 
 fn checkbox(s: &str) -> Option<(bool, &str)> {
@@ -89,5 +81,14 @@ mod tests {
         assert_eq!(super::numbered("12. Twelve"), Some(("12", "Twelve")));
         assert_eq!(super::numbered("v1. nope"), None);
         assert_eq!(super::plain("**Bold** and `code`"), "Bold and code");
+    }
+
+    #[test]
+    fn classifies_lines() {
+        let l = super::lines("## Decisions\n- [x] Ship it\n  - detail\n\nPlain");
+        let kinds: Vec<i32> = l.iter().map(|l| l.kind).collect();
+        assert_eq!(kinds, vec![2, 6, 4, 0, 8]);
+        assert_eq!(l[2].indent, 8.0);
+        assert_eq!(l[1].text.as_str(), "Ship it");
     }
 }
