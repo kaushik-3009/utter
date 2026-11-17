@@ -74,10 +74,7 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
             "Tidying it up…".to_string(),
             format!("{} · {}", settings.style.label(), settings.llm_model),
         ),
-        _ => (
-            "Writing it down…".to_string(),
-            settings.stt_label(),
-        ),
+        _ => ("Writing it down…".to_string(), settings.stt_label()),
     };
     state.set_working_line(line.into());
     state.set_working_sub(sub.into());
