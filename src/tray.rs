@@ -43,7 +43,7 @@ impl Tray {
             .with_tooltip("Utter");
         // On macOS a "template" icon follows the menu bar's light/dark colour.
         let builder = if cfg!(target_os = "macos") {
-            builder.with_icon_templated(icon()?)
+            builder.with_icon_as_template(icon()?)
         } else {
             builder.with_icon(icon()?)
         };
@@ -88,7 +88,8 @@ fn icon() -> Result<Icon, String> {
     let mut rgba = vec![0u8; (N * N * 4) as usize];
     let mut put = |x: u32, y: u32, a: u8| {
         let i = ((y * N + x) * 4) as usize;
-        rgba[i..i + 4].copy_from_slice(&[0, 0, 0, a.max(rgba[i + 3])]);
+        let alpha = a.max(rgba[i + 3]);
+        rgba[i..i + 4].copy_from_slice(&[0, 0, 0, alpha]);
     };
     // Five vertical bars of different heights: a little level meter.
     let heights = [8u32, 16, 24, 16, 8];

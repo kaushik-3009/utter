@@ -487,7 +487,7 @@ fn choice_card(
         });
     ui.interact(
         inner.response.rect,
-        ui.id().with(("choice", title)),
+        ui.scope_id().with(("choice", title)),
         egui::Sense::click(),
     )
     .on_hover_cursor(egui::CursorIcon::PointingHand)

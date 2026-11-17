@@ -6,7 +6,7 @@
 //! audio that Whisper (and every cloud speech API) expects.
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{Sample, SampleFormat, SizedSample};
+use cpal::{SampleFormat, SizedSample};
 use parking_lot::Mutex;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};

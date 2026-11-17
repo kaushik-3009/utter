@@ -398,7 +398,7 @@ impl UtterApp {
     }
 }
 
-fn style_combo(ui: &mut egui::Ui, id: impl std::hash::Hash, style: &mut WritingStyle) {
+fn style_combo(ui: &mut egui::Ui, id: impl egui::AsIdSalt, style: &mut WritingStyle) {
     egui::ComboBox::from_id_salt(id)
         .selected_text(style.label())
         .width(130.0)

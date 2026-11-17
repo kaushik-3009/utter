@@ -766,7 +766,7 @@ fn meeting_row(
         });
     ui.interact(
         inner.response.rect,
-        ui.id().with(("meeting-row", id)),
+        ui.scope_id().with(("meeting-row", id)),
         egui::Sense::click(),
     )
     .on_hover_cursor(egui::CursorIcon::PointingHand)

@@ -397,7 +397,7 @@ impl UtterApp {
             return;
         }
         ctx.request_repaint_after(Duration::from_millis(250));
-        egui::Area::new(egui::Id::new("toasts"))
+        egui::Area::new(egui::Id::unique("toasts"))
             .anchor(Align2::RIGHT_BOTTOM, vec2(-20.0, -20.0))
             .order(egui::Order::Foreground)
             .interactable(false)
