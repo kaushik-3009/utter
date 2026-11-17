@@ -1,6 +1,13 @@
-# Utter
+<p align="center"><img src="docs/icon-1024.png" width="96" alt="Utter icon"></p>
 
-**Talk instead of type, in any app. Record meetings and get notes that build on your own.**
+<h1 align="center">Utter</h1>
+
+<p align="center"><b>Say it. We'll write it down.</b><br>
+Talk instead of type, in any app. Record meetings and get notes that build on your own.</p>
+
+<p align="center"><a href="https://github.com/kaushik-3009/utter/releases/latest">Download for Windows or macOS</a></p>
+
+![Utter's Dictate page](docs/screenshot-dictate.png)
 
 Utter is a desktop app for macOS and Windows, written in Rust with [Slint](https://slint.dev) for the interface. Think Wispr Flow and Granola in one small, private, bring-your-own-key app.
 

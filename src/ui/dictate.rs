@@ -146,16 +146,25 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
     };
     state.set_style_hint(effective.hint().into());
     let smart = if settings.polish && settings.app_aware && !settings.app_rules.is_empty() {
-        let examples: Vec<String> = settings
-            .app_rules
+        // "Clean in Slack, Discord; Email in Mail, Outlook", not one line per app.
+        let mut groups: Vec<(WritingStyle, Vec<String>)> = Vec::new();
+        for r in &settings.app_rules {
+            let app = title_case(&r.app);
+            match groups.iter_mut().find(|(s, _)| *s == r.style) {
+                Some((_, apps)) => apps.push(app),
+                None => groups.push((r.style, vec![app])),
+            }
+        }
+        let parts: Vec<String> = groups
             .iter()
             .take(3)
-            .map(|r| format!("{} → {}", r.app, r.style.label()))
+            .map(|(style, apps)| {
+                let more = if apps.len() > 3 { ", …" } else { "" };
+                let shown = apps[..apps.len().min(3)].join(", ");
+                format!("{} in {shown}{more}", style.label())
+            })
             .collect();
-        format!(
-            "The tone follows the app you're in: {}, and so on.",
-            examples.join(", ")
-        )
+        format!("The tone follows the app you're in: {}.", parts.join("; "))
     } else {
         String::new()
     };
@@ -300,4 +309,18 @@ impl Stats {
         }
         st
     }
+}
+
+/// "visual studio code" → "Visual Studio Code".
+fn title_case(s: &str) -> String {
+    s.split_whitespace()
+        .map(|w| {
+            let mut c = w.chars();
+            match c.next() {
+                Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }

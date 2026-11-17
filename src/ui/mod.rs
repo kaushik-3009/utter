@@ -62,9 +62,9 @@ fn main_attributes(attrs: winit::window::WindowAttributes) -> winit::window::Win
     let attrs = {
         use winit::platform::windows::{Color, WindowAttributesExtWindows};
         attrs
-            .with_title_background_color(Some(Color::from_rgb(244, 244, 242)))
-            .with_title_text_color(Color::from_rgb(29, 29, 31))
-            .with_border_color(Some(Color::from_rgb(227, 227, 224)))
+            .with_title_background_color(Some(Color::from_rgb(247, 244, 238)))
+            .with_title_text_color(Color::from_rgb(43, 39, 34))
+            .with_border_color(Some(Color::from_rgb(231, 225, 214)))
     };
     attrs
 }
@@ -246,7 +246,7 @@ impl Ctl {
         let tray = match UtterTray::new() {
             Ok(t) => Some(t),
             Err(e) => {
-                eprintln!("No tray icon: {e}");
+                crate::output::warn(format!("No tray icon: {e}"));
                 None
             }
         };
@@ -548,7 +548,7 @@ impl Ctl {
             && (after.stt_model != before.stt_model || before.stt_provider != SttProvider::Local);
         *self.engine.settings.lock() = after.clone();
         if let Err(e) = after.save() {
-            eprintln!("{e}");
+            crate::output::warn(format!("{e}"));
         }
         if warm_up {
             self.send(Cmd::WarmUp);

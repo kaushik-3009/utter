@@ -39,6 +39,7 @@ fn paste(text: &str, restore_clipboard: bool) -> Result<(), String> {
     std::thread::sleep(Duration::from_millis(60));
 
     let mut enigo = new_enigo()?;
+    release_modifiers(&mut enigo);
     let modifier = if cfg!(target_os = "macos") {
         Key::Meta
     } else {
@@ -63,6 +64,14 @@ fn paste(text: &str, restore_clipboard: bool) -> Result<(), String> {
         let _ = cb.set_text(prev);
     }
     Ok(())
+}
+
+/// Releases Shift / Alt / the Windows or Command key in case they're still held
+/// from the shortcut, so our Ctrl+V or Ctrl+C isn't read as a different combo.
+fn release_modifiers(enigo: &mut Enigo) {
+    for key in [Key::Shift, Key::Alt, Key::Meta, Key::Control] {
+        let _ = enigo.key(key, Direction::Release);
+    }
 }
 
 fn new_enigo() -> Result<Enigo, String> {
@@ -123,6 +132,7 @@ pub fn grab_selection() -> Option<String> {
     std::thread::sleep(Duration::from_millis(40));
 
     let mut enigo = new_enigo().ok()?;
+    release_modifiers(&mut enigo);
     let modifier = if cfg!(target_os = "macos") {
         Key::Meta
     } else {
@@ -191,4 +201,11 @@ pub fn log_error(msg: &str) {
             chrono::Local::now().format("%Y-%m-%d %H:%M:%S")
         );
     }
+}
+
+/// Prints a warning and keeps it in `utter.log`, since release builds on
+/// Windows have no console to print to.
+pub fn warn(msg: String) {
+    eprintln!("{msg}");
+    log_error(&msg);
 }

@@ -49,7 +49,7 @@ impl Hotkeys {
         let manager = match GlobalHotKeyManager::new() {
             Ok(m) => Some(m),
             Err(e) => {
-                eprintln!("Global shortcuts unavailable: {e}");
+                crate::output::warn(format!("Global shortcuts unavailable: {e}"));
                 None
             }
         };
@@ -120,7 +120,8 @@ impl Hotkeys {
                 other.label()
             ));
         }
-        if let Some(old) = self.current.remove(&action) {
+        let old = self.current.remove(&action);
+        if let Some(old) = old {
             let _ = manager.unregister(old);
             self.ids.lock().remove(&old.id());
         }
@@ -132,8 +133,19 @@ impl Hotkeys {
                 Ok(())
             }
             Err(e) => {
+                // Put the previous shortcut back so the action keeps working.
+                let kept = old.filter(|old| manager.register(*old).is_ok());
+                if let Some(old) = kept {
+                    self.ids.lock().insert(old.id(), action);
+                    self.current.insert(action, old);
+                }
+                let note = if kept.is_some() {
+                    " Your previous shortcut still works."
+                } else {
+                    ""
+                };
                 let msg = format!(
-                    "Couldn't use “{text}”: {e}. Another app may already use it, so pick a different one."
+                    "Couldn't use “{text}”: {e}. Another app may already use it, so pick a different one.{note}"
                 );
                 self.errors.insert(action, msg.clone());
                 Err(msg)

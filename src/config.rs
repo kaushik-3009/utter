@@ -457,7 +457,9 @@ impl Settings {
     pub fn load() -> Self {
         match std::fs::read_to_string(settings_path()) {
             Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
-                eprintln!("settings.json could not be read ({e}); using defaults");
+                crate::output::warn(format!(
+                    "settings.json could not be read ({e}); using defaults"
+                ));
                 Settings::default()
             }),
             Err(_) => Settings::default(),

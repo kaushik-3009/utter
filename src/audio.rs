@@ -57,7 +57,9 @@ fn find_device(name: Option<&str>) -> Result<cpal::Device, String> {
                 }
             }
         }
-        eprintln!("Microphone \"{wanted}\" not found; using the default one");
+        crate::output::warn(format!(
+            "Microphone \"{wanted}\" not found; using the default one"
+        ));
     }
     host.default_input_device()
         .ok_or_else(|| "No microphone found. Plug one in or check your sound settings.".into())
@@ -252,7 +254,7 @@ where
                 }
                 buffer.lock().extend_from_slice(&mono);
             },
-            |err| eprintln!("Microphone stream error: {err}"),
+            |err| crate::output::warn(format!("Microphone stream error: {err}")),
             None,
         )
         .map_err(|e| format!("Couldn't open the microphone: {e}"))

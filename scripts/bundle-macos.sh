@@ -47,6 +47,18 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# Build the .icns from the 1024 px master icon if there isn't one already.
+if [[ ! -f assets/Utter.icns && -f docs/icon-1024.png ]]; then
+  echo "▸ Making the app icon…"
+  ICONSET="$(mktemp -d)/Utter.iconset"
+  mkdir -p "$ICONSET" assets
+  for s in 16 32 128 256 512; do
+    sips -z $s $s docs/icon-1024.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+    sips -z $((s * 2)) $((s * 2)) docs/icon-1024.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$ICONSET" -o assets/Utter.icns
+fi
+
 if [[ -f assets/Utter.icns ]]; then
   cp assets/Utter.icns "$APP/Contents/Resources/Utter.icns"
   /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string Utter" "$APP/Contents/Info.plist"
