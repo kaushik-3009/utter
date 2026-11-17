@@ -648,6 +648,10 @@ export component SettingsPage inherits ScrollView {
                 }
             }
 
+            if Prefs.meeting-template >= 0 && Prefs.meeting-template < AppState.template-hints.length: Muted {
+                text: AppState.template-hints[Prefs.meeting-template];
+            }
+
             // The last entry in the list is "My template".
             if Prefs.meeting-template == AppState.templates.length - 1: TextEdit {
                 height: 110px;

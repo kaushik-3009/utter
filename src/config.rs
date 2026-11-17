@@ -110,7 +110,9 @@ impl SttProvider {
             SttProvider::OpenRouter => "One key, many audio-capable models (Gemini, GPT-4o).",
             SttProvider::HuggingFace => "Any speech model hosted on Hugging Face.",
             SttProvider::Custom => "Point at any OpenAI-compatible transcription server.",
-            SttProvider::Phonon => "Small, fast, very accurate English. Runs on this computer via fermion serve.",
+            SttProvider::Phonon => {
+                "Small, fast, very accurate English. Runs on this computer via fermion serve."
+            }
         }
     }
 
@@ -438,14 +440,14 @@ impl Settings {
         if !self.polish {
             return WritingStyle::Verbatim;
         }
-        if self.app_aware {
-            if let Some(app) = app {
-                let app = app.to_lowercase();
-                for rule in &self.app_rules {
-                    let key = rule.app.trim().to_lowercase();
-                    if !key.is_empty() && app.contains(&key) {
-                        return rule.style;
-                    }
+        if self.app_aware
+            && let Some(app) = app
+        {
+            let app = app.to_lowercase();
+            for rule in &self.app_rules {
+                let key = rule.app.trim().to_lowercase();
+                if !key.is_empty() && app.contains(&key) {
+                    return rule.style;
                 }
             }
         }

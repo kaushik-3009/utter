@@ -38,7 +38,6 @@ pub enum Cmd {
     /// The big button in the app / tray menu.
     ToggleDictation,
     CancelDictation,
-    PasteLast,
     /// Put the last dictation on the clipboard (tray menu).
     CopyLast,
     WarmUp,
@@ -97,7 +96,6 @@ pub struct DownloadState {
 
 /// A meeting that is being recorded right now.
 pub struct LiveMeeting {
-    pub id: String,
     pub title: String,
     pub level: Level,
     /// Level of the computer's audio ("Them"), if it's being recorded.
@@ -293,7 +291,6 @@ impl Worker {
                     self.toast(ToastKind::Info, "Cancelled.");
                 }
             }
-            Cmd::PasteLast => self.paste_last(Duration::from_millis(50)),
             Cmd::CopyLast => {
                 let last = self.shared.lock().last.as_ref().map(|d| d.text.clone());
                 match last {
@@ -803,7 +800,6 @@ impl Worker {
         }
 
         self.shared.lock().live = Some(LiveMeeting {
-            id: id.clone(),
             title: title.clone(),
             level: tracks[0].rec.level(),
             system_level: tracks.get(1).map(|t| t.rec.level()),
@@ -884,7 +880,6 @@ impl Worker {
         }
         (self.notify)();
 
-        drop(send);
         drop(job_tx);
         let _ = transcriber.join();
 

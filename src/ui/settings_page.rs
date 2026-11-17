@@ -125,7 +125,9 @@ pub(super) fn wire(ctl: &Rc<Ctl>) {
     }
     {
         let c = ctl.clone();
-        state.on_reset_rules(move || c.update_settings(|s| s.app_rules = config::default_app_rules()));
+        state.on_reset_rules(move || {
+            c.update_settings(|s| s.app_rules = config::default_app_rules())
+        });
     }
 
     // ---- Snippets ----

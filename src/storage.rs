@@ -213,10 +213,10 @@ pub fn load_meetings() -> Vec<Meeting> {
     if let Ok(entries) = std::fs::read_dir(config::meetings_dir()) {
         for e in entries.flatten() {
             let file = e.path().join("meeting.json");
-            if let Ok(text) = std::fs::read_to_string(&file) {
-                if let Ok(m) = serde_json::from_str::<Meeting>(&text) {
-                    out.push(m);
-                }
+            if let Ok(text) = std::fs::read_to_string(&file)
+                && let Ok(m) = serde_json::from_str::<Meeting>(&text)
+            {
+                out.push(m);
             }
         }
     }

@@ -2,8 +2,8 @@
 //! read AI notes that blend both, and ask questions about the meeting.
 
 use super::{
-    AppState, ChatRow, Ctl, MeetingDetail, MeetingRow, SegmentRow, markdown, model,
-    template_id, template_index,
+    AppState, ChatRow, Ctl, MeetingDetail, MeetingRow, SegmentRow, markdown, model, template_id,
+    template_index,
 };
 use crate::config::Settings;
 use crate::engine::Cmd;
@@ -181,8 +181,18 @@ pub(super) fn refresh_live(ctl: &Ctl, settings: &Settings) {
             )
         })
     };
-    let Some((title, secs, level, system, system_error, segments, paused, queued, finishing, error)) =
-        live
+    let Some((
+        title,
+        secs,
+        level,
+        system,
+        system_error,
+        segments,
+        paused,
+        queued,
+        finishing,
+        error,
+    )) = live
     else {
         return;
     };
@@ -336,7 +346,9 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
 
     let mut st = ctl.st.borrow_mut();
     st.lists.notes.set(notes, |v| state.set_notes_lines(v));
-    st.lists.my_notes.set(my_notes, |v| state.set_my_notes_lines(v));
+    st.lists
+        .my_notes
+        .set(my_notes, |v| state.set_my_notes_lines(v));
     st.lists
         .transcript
         .set(transcript, |v| state.set_transcript(v));

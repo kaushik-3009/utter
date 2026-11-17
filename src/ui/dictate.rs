@@ -74,7 +74,10 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
             "Polishing your words…".to_string(),
             format!("{} · {}", settings.style.label(), settings.llm_model),
         ),
-        _ => ("Turning speech into text…".to_string(), settings.stt_label()),
+        _ => (
+            "Turning speech into text…".to_string(),
+            settings.stt_label(),
+        ),
     };
     state.set_working_line(line.into());
     state.set_working_sub(sub.into());
@@ -128,7 +131,8 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
         _ => None,
     };
     // The welcome card already covers a missing model before onboarding.
-    let warning = warning.filter(|_| settings.onboarded || settings.stt_provider != SttProvider::Local);
+    let warning =
+        warning.filter(|_| settings.onboarded || settings.stt_provider != SttProvider::Local);
     state.set_engine_warning(warning.unwrap_or_default().into());
     state.set_engine_warning_download(
         settings.stt_provider == SttProvider::Local
@@ -159,14 +163,15 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
         String::new()
     };
     state.set_smart_hint(smart.into());
-    let needs_llm = if settings.polish && settings.style != WritingStyle::Verbatim && !settings.llm_ready() {
-        format!(
-            "Needs an AI provider. Add a {} key, or switch to Ollama.",
-            settings.llm_provider.label()
-        )
-    } else {
-        String::new()
-    };
+    let needs_llm =
+        if settings.polish && settings.style != WritingStyle::Verbatim && !settings.llm_ready() {
+            format!(
+                "Needs an AI provider. Add a {} key, or switch to Ollama.",
+                settings.llm_provider.label()
+            )
+        } else {
+            String::new()
+        };
     state.set_needs_llm(needs_llm.into());
 
     // ---- Stats ----

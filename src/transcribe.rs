@@ -103,7 +103,10 @@ fn is_sound_tag(w: &str) -> bool {
 fn check_key(settings: &Settings, service: &str) -> Result<String, String> {
     let key = settings.stt_key().trim().to_string();
     if key.is_empty()
-        && !matches!(settings.stt_provider, SttProvider::Custom | SttProvider::Phonon)
+        && !matches!(
+            settings.stt_provider,
+            SttProvider::Custom | SttProvider::Phonon
+        )
     {
         return Err(format!(
             "Add your {service} API key in Settings → Keys to use {service}."

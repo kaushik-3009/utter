@@ -14,7 +14,10 @@ pub(super) fn wire(ctl: &Rc<Ctl>) {
     {
         let c = ctl.clone();
         state.on_pick_stt(move |i| {
-            let Some(&p) = usize::try_from(i).ok().and_then(|i| SttProvider::ALL.get(i)) else {
+            let Some(&p) = usize::try_from(i)
+                .ok()
+                .and_then(|i| SttProvider::ALL.get(i))
+            else {
                 return;
             };
             c.update_settings(|s| {
@@ -40,7 +43,10 @@ pub(super) fn wire(ctl: &Rc<Ctl>) {
     {
         let c = ctl.clone();
         state.on_pick_llm(move |i| {
-            let Some(&p) = usize::try_from(i).ok().and_then(|i| LlmProvider::ALL.get(i)) else {
+            let Some(&p) = usize::try_from(i)
+                .ok()
+                .and_then(|i| LlmProvider::ALL.get(i))
+            else {
                 return;
             };
             c.update_settings(|s| {
@@ -233,12 +239,14 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
     st.lists
         .custom_models
         .set(custom, |m| state.set_custom_models(m));
-    st.lists.stt_suggestions.set(
-        strings(stt_suggestions.iter().copied()),
-        |m| state.set_stt_suggestions(m),
-    );
-    st.lists.llm_suggestions.set(
-        strings(llm_suggestions.iter().copied()),
-        |m| state.set_llm_suggestions(m),
-    );
+    st.lists
+        .stt_suggestions
+        .set(strings(stt_suggestions.iter().copied()), |m| {
+            state.set_stt_suggestions(m)
+        });
+    st.lists
+        .llm_suggestions
+        .set(strings(llm_suggestions.iter().copied()), |m| {
+            state.set_llm_suggestions(m)
+        });
 }

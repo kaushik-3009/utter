@@ -175,7 +175,9 @@ pub(crate) fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
 
-pub(crate) fn strings<S: Into<SharedString>>(items: impl IntoIterator<Item = S>) -> Vec<SharedString> {
+pub(crate) fn strings<S: Into<SharedString>>(
+    items: impl IntoIterator<Item = S>,
+) -> Vec<SharedString> {
     items.into_iter().map(Into::into).collect()
 }
 
@@ -332,10 +334,10 @@ impl Ctl {
 
         {
             let mut st = self.st.borrow_mut();
-            if let Some(d) = &s.input_device {
-                if !st.devices.contains(d) {
-                    st.devices.push(d.clone());
-                }
+            if let Some(d) = &s.input_device
+                && !st.devices.contains(d)
+            {
+                st.devices.push(d.clone());
             }
             let mut mics = vec![SharedString::from("System default")];
             mics.extend(st.devices.iter().map(SharedString::from));
@@ -494,15 +496,15 @@ impl Ctl {
         if before.stt_provider == SttProvider::Local && after.stt_provider != SttProvider::Local {
             transcribe::unload_local(); // give the RAM back
         }
-        if after.launch_at_login != before.launch_at_login {
-            if let Err(e) = autostart::set(after.launch_at_login) {
-                after.launch_at_login = before.launch_at_login;
-                self.prefs().set_launch_at_login(before.launch_at_login);
-                self.toast(
-                    ToastKind::Error,
-                    format!("Couldn't change launch at login: {e}"),
-                );
-            }
+        if after.launch_at_login != before.launch_at_login
+            && let Err(e) = autostart::set(after.launch_at_login)
+        {
+            after.launch_at_login = before.launch_at_login;
+            self.prefs().set_launch_at_login(before.launch_at_login);
+            self.toast(
+                ToastKind::Error,
+                format!("Couldn't change launch at login: {e}"),
+            );
         }
         let warm_up = after.stt_provider == SttProvider::Local
             && (after.stt_model != before.stt_model || before.stt_provider != SttProvider::Local);
@@ -532,6 +534,10 @@ impl Ctl {
         let mut tpl: Vec<SharedString> = strings(templates::TEMPLATES.iter().map(|t| t.name));
         tpl.push("My template".into());
         state.set_templates(model(tpl));
+        let mut hints: Vec<SharedString> =
+            strings(templates::TEMPLATES.iter().map(|t| t.description));
+        hints.push("Your own sections, written below.".into());
+        state.set_template_hints(model(hints));
         state.set_llm_names(model(strings(LlmProvider::ALL.map(|p| p.label()))));
         state.set_stt_choices(model(
             SttProvider::ALL
@@ -809,9 +815,11 @@ pub(crate) fn template_index(id: &str) -> i32 {
 
 /// Combo box index → template id.
 pub(crate) fn template_id(i: i32) -> String {
-    match usize::try_from(i).ok().and_then(|i| templates::TEMPLATES.get(i)) {
+    match usize::try_from(i)
+        .ok()
+        .and_then(|i| templates::TEMPLATES.get(i))
+    {
         Some(t) => t.id.to_string(),
         None => "custom".to_string(),
     }
 }
-
