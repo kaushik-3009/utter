@@ -31,7 +31,7 @@ component Sidebar inherits Rectangle {
                 width: 30px;
                 height: 30px;
                 border-radius: 15px;
-                background: Theme.accent;
+                background: @linear-gradient(135deg, Theme.accent 0%, Theme.accent-deep 100%);
                 Icon {
                     name: "mic";
                     tint: white;
@@ -202,12 +202,12 @@ component Toasts inherits VerticalLayout {
 
 export component AppWindow inherits Window {
     title: "Utter";
-    preferred-width: 1080px;
-    preferred-height: 720px;
-    min-width: 860px;
-    min-height: 580px;
+    preferred-width: 1100px;
+    preferred-height: 700px;
+    min-width: 880px;
+    min-height: 560px;
     background: Theme.bg;
-    default-font-size: 14.5px;
+    default-font-size: 14px;
 
     init => {
         Palette.color-scheme = ColorScheme.dark;
@@ -215,7 +215,12 @@ export component AppWindow inherits Window {
 
     HorizontalLayout {
         Sidebar {
-            width: 214px;
+            width: 220px;
+        }
+
+        Rectangle {
+            width: 1px;
+            background: Theme.border-soft;
         }
 
         Rectangle {

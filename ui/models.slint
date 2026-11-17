@@ -2,7 +2,7 @@
 // polishes text and writes meeting notes.
 
 import { ScrollView, LineEdit, ProgressIndicator } from "std-widgets.slint";
-import { Theme, Card, PageHeader, SectionLabel, Muted, Btn, Pill, Chip } from "theme.slint";
+import { Theme, Card, Column, PageHeader, SectionLabel, Muted, Btn, Pill, Chip } from "theme.slint";
 import { AppState, Prefs, Page, ModelRow } from "state.slint";
 
 component ChoiceCard inherits Rectangle {
@@ -432,13 +432,8 @@ component LlmSetup inherits Card {
 }
 
 export component ModelsPage inherits ScrollView {
-    VerticalLayout {
-        padding-left: 30px;
-        padding-right: 30px;
-        padding-top: 24px;
-        padding-bottom: 24px;
-        spacing: 10px;
-        alignment: start;
+    Column {
+        gap: 14px;
 
         PageHeader {
             title: "Models";

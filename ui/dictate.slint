@@ -1,106 +1,76 @@
 // Home page: the big record button, live status, writing style, last result.
 
 import { ScrollView, CheckBox } from "std-widgets.slint";
-import { Theme, Card, PageHeader, SectionLabel, Muted, Btn, Pill, Chip, Kbd, Orb, LevelBars } from "theme.slint";
+import { Theme, Card, Column, PageHeader, SectionLabel, Muted, Btn, Pill, Chip, Kbd, Orb, LevelBars } from "theme.slint";
 import { AppState, Prefs, Page } from "state.slint";
 
-component Step inherits HorizontalLayout {
+/// One of the three "get started" tiles.
+component StepTile inherits Rectangle {
     in property <string> n;
     in property <string> title;
     in property <string> body;
-    spacing: 10px;
-    alignment: start;
-    Rectangle {
-        width: 24px;
-        height: 24px;
-        border-radius: 12px;
-        background: Theme.soft(Theme.accent);
-        Text {
-            width: parent.width;
-            height: parent.height;
-            text: root.n;
-            font-size: 13px;
-            color: Theme.accent;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-    }
-
+    background: Theme.card-hi;
+    border-radius: 12px;
+    horizontal-stretch: 1;
     VerticalLayout {
-        spacing: 2px;
+        padding: 16px;
+        spacing: 8px;
+        alignment: start;
+        Rectangle {
+            width: 26px;
+            height: 26px;
+            border-radius: 13px;
+            background: Theme.accent.with-alpha(0.18);
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: root.n;
+                font-size: 13px;
+                font-weight: 700;
+                color: Theme.accent;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
         Text {
             text: root.title;
-            font-weight: 700;
+            font-size: 14px;
+            font-weight: 600;
             color: Theme.text;
+            wrap: word-wrap;
         }
 
-        Muted {
+        Text {
             text: root.body;
+            font-size: 12.5px;
+            color: Theme.muted;
+            wrap: word-wrap;
         }
+
+        @children
     }
 }
 
 component WelcomeCard inherits Card {
-    Text {
-        text: "Welcome to Utter";
-        font-size: 18px;
-        font-weight: 700;
-        color: Theme.text;
-    }
-
-    Muted {
-        text: "Three quick steps and you can talk instead of type, anywhere on your computer.";
-    }
-
-    Step {
-        n: "1";
-        title: "Pick how speech becomes text";
-        body: "On-device Whisper is private and free. Download the Base model (142 MB) to start, or use a cloud key on the Models page.";
-    }
-
+    gap: 14px;
     HorizontalLayout {
-        padding-left: 34px;
-        spacing: 8px;
-        alignment: start;
-        if AppState.base-model == 2: Chip {
-            text: "✓ Base model ready";
-            tint: Theme.green;
-        }
-        if AppState.base-model == 1: Chip {
-            text: "Downloading…";
-            tint: Theme.accent-2;
-        }
-        if AppState.base-model == 0: Btn {
-            text: "Download Base model";
-            kind: 1;
-            clicked => {
-                AppState.download-base();
+        spacing: 12px;
+        VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: "Welcome to Utter";
+                font-size: 17px;
+                font-weight: 700;
+                color: Theme.text;
+            }
+
+            Muted {
+                text: "Three quick steps and you can talk instead of type, anywhere on your computer.";
+                font-size: 13px;
             }
         }
-        Btn {
-            text: "Other options";
-            kind: 2;
-            clicked => {
-                AppState.page = Page.models;
-            }
-        }
-    }
 
-    Step {
-        n: "2";
-        title: "Allow the microphone (and paste)";
-        body: AppState.welcome-perms;
-    }
-
-    Step {
-        n: "3";
-        title: "Try it";
-        body: AppState.welcome-try;
-    }
-
-    HorizontalLayout {
-        padding-left: 34px;
-        alignment: start;
         Btn {
             text: "I'm set, let's go";
             kind: 1;
@@ -109,95 +79,155 @@ component WelcomeCard inherits Card {
             }
         }
     }
-}
-
-component Hero inherits Card {
-    property <int> orb-state: AppState.phase == 0 ? 0 : (AppState.phase == 1 ? 1 : 2);
-    gap: 6px;
 
     HorizontalLayout {
-        alignment: center;
-        Orb {
-            state: root.orb-state;
-            level: AppState.level;
-            clicked => {
-                if AppState.phase == 0 || AppState.phase == 1 {
-                    AppState.toggle-dictation();
+        spacing: 12px;
+        StepTile {
+            n: "1";
+            title: "Pick a speech engine";
+            body: "On-device Whisper is private and free. Base (142 MB) is a good start.";
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                if AppState.base-model == 2: Chip {
+                    text: "✓ Base model ready";
+                    tint: Theme.green;
+                }
+                if AppState.base-model == 1: Chip {
+                    text: "Downloading…";
+                    tint: Theme.accent-2;
+                }
+                if AppState.base-model == 0: Btn {
+                    text: "Download Base";
+                    kind: 1;
+                    clicked => {
+                        AppState.download-base();
+                    }
+                }
+                Btn {
+                    text: "Other engines";
+                    clicked => {
+                        AppState.page = Page.models;
+                    }
                 }
             }
         }
-    }
 
-    if AppState.phase == 0: VerticalLayout {
-        spacing: 6px;
-        Text {
-            text: AppState.idle-line;
-            font-size: 18px;
-            font-weight: 700;
-            color: Theme.text;
-            horizontal-alignment: center;
+        StepTile {
+            n: "2";
+            title: "Allow the microphone";
+            body: AppState.welcome-perms;
         }
+
+        StepTile {
+            n: "3";
+            title: "Try it anywhere";
+            body: AppState.welcome-try;
+        }
+    }
+}
+
+component Hero inherits Rectangle {
+    property <int> orb-state: AppState.phase == 0 ? 0 : (AppState.phase == 1 ? 1 : 2);
+    property <color> glow: AppState.phase == 1 ? Theme.red : (AppState.phase >= 2 ? Theme.accent-2 : Theme.accent);
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: Theme.border-soft;
+    background: @radial-gradient(circle, root.glow.with-alpha(0.16) 0%, Theme.card 55%);
+
+    VerticalLayout {
+        padding-top: 26px;
+        padding-bottom: 26px;
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 10px;
 
         HorizontalLayout {
             alignment: center;
-            spacing: 8px;
-            Kbd {
-                text: AppState.dictate-keys;
+            Orb {
+                state: root.orb-state;
+                level: AppState.level;
+                clicked => {
+                    if AppState.phase == 0 || AppState.phase == 1 {
+                        AppState.toggle-dictation();
+                    }
+                }
+            }
+        }
+
+        if AppState.phase == 0: VerticalLayout {
+            spacing: 10px;
+            Text {
+                text: AppState.idle-line;
+                font-size: 18px;
+                font-weight: 600;
+                color: Theme.text;
+                horizontal-alignment: center;
+            }
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 8px;
+                Kbd {
+                    text: AppState.dictate-keys;
+                }
+
+                Text {
+                    text: "works in every app, or click the button";
+                    font-size: 13px;
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        if AppState.phase == 1: VerticalLayout {
+            spacing: 10px;
+            Text {
+                text: (AppState.command-mode ? "Listening for a command  " : "Listening  ") + AppState.rec-clock;
+                font-size: 18px;
+                font-weight: 600;
+                color: AppState.command-mode ? Theme.accent : Theme.red;
+                horizontal-alignment: center;
+            }
+
+            HorizontalLayout {
+                alignment: center;
+                LevelBars {
+                    width: 220px;
+                    height: 26px;
+                    level: AppState.level;
+                    tint: AppState.command-mode ? Theme.accent : Theme.red;
+                }
+            }
+
+            HorizontalLayout {
+                alignment: center;
+                Btn {
+                    text: "Cancel";
+                    clicked => {
+                        AppState.cancel-dictation();
+                    }
+                }
+            }
+        }
+
+        if AppState.phase >= 2: VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: AppState.working-line;
+                font-size: 18px;
+                font-weight: 600;
+                color: AppState.phase == 2 ? Theme.accent-2 : Theme.accent;
+                horizontal-alignment: center;
             }
 
             Text {
-                text: "works in every app · or click the button";
+                text: AppState.working-sub;
+                font-size: 13px;
                 color: Theme.muted;
-                vertical-alignment: center;
+                horizontal-alignment: center;
             }
-        }
-    }
-
-    if AppState.phase == 1: VerticalLayout {
-        spacing: 6px;
-        Text {
-            text: (AppState.command-mode ? "Listening for a command  " : "Listening  ") + AppState.rec-clock;
-            font-size: 18px;
-            font-weight: 700;
-            color: AppState.command-mode ? Theme.accent : Theme.red;
-            horizontal-alignment: center;
-        }
-
-        HorizontalLayout {
-            alignment: center;
-            LevelBars {
-                width: 220px;
-                height: 26px;
-                level: AppState.level;
-                tint: AppState.command-mode ? Theme.accent : Theme.red;
-            }
-        }
-
-        HorizontalLayout {
-            alignment: center;
-            Btn {
-                text: "Cancel";
-                clicked => {
-                    AppState.cancel-dictation();
-                }
-            }
-        }
-    }
-
-    if AppState.phase >= 2: VerticalLayout {
-        spacing: 4px;
-        Text {
-            text: AppState.working-line;
-            font-size: 18px;
-            font-weight: 700;
-            color: AppState.phase == 2 ? Theme.accent-2 : Theme.accent;
-            horizontal-alignment: center;
-        }
-
-        Text {
-            text: AppState.working-sub;
-            color: Theme.muted;
-            horizontal-alignment: center;
         }
     }
 }
@@ -239,6 +269,7 @@ component StyleCard inherits Card {
 
     Muted {
         text: AppState.style-hint;
+        font-size: 13px;
     }
 
     if AppState.smart-hint != "": Text {
@@ -252,6 +283,7 @@ component StyleCard inherits Card {
         spacing: 10px;
         Text {
             text: AppState.needs-llm;
+            font-size: 13px;
             color: Theme.amber;
             wrap: word-wrap;
             vertical-alignment: center;
@@ -272,20 +304,26 @@ component StatsCard inherits Card {
     }
 
     HorizontalLayout {
-        spacing: 10px;
-        for s in AppState.stats: VerticalLayout {
-            spacing: 2px;
-            Text {
-                text: s.value;
-                font-size: 24px;
-                font-weight: 700;
-                color: Theme.text;
-            }
+        spacing: 12px;
+        for s in AppState.stats: Rectangle {
+            horizontal-stretch: 1;
+            background: Theme.card-hi;
+            border-radius: 12px;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 2px;
+                Text {
+                    text: s.value;
+                    font-size: 22px;
+                    font-weight: 700;
+                    color: Theme.text;
+                }
 
-            Text {
-                text: s.label;
-                font-size: 12px;
-                color: Theme.muted;
+                Text {
+                    text: s.label;
+                    font-size: 12px;
+                    color: Theme.muted;
+                }
             }
         }
     }
@@ -334,7 +372,7 @@ component LastCard inherits Card {
 
     Text {
         text: AppState.last-text;
-        font-size: 15.5px;
+        font-size: 15px;
         color: Theme.text;
         wrap: word-wrap;
     }
@@ -357,14 +395,7 @@ component LastCard inherits Card {
 }
 
 export component DictatePage inherits ScrollView {
-    VerticalLayout {
-        padding-left: 30px;
-        padding-right: 30px;
-        padding-top: 24px;
-        padding-bottom: 24px;
-        spacing: 14px;
-        alignment: start;
-
+    Column {
         PageHeader {
             title: "Dictate";
             subtitle: "Talk in any app. Utter writes it down for you.";
@@ -372,11 +403,18 @@ export component DictatePage inherits ScrollView {
 
         if !Prefs.onboarded: WelcomeCard { }
 
-        if AppState.engine-warning != "": Card {
+        if AppState.engine-warning != "": Rectangle {
+            background: Theme.amber.with-alpha(0.08);
+            border-color: Theme.amber.with-alpha(0.35);
+            border-width: 1px;
+            border-radius: 12px;
             HorizontalLayout {
+                padding: 12px;
+                padding-left: 16px;
                 spacing: 8px;
                 Text {
-                    text: "⚠  " + AppState.engine-warning;
+                    text: AppState.engine-warning;
+                    font-size: 13px;
                     color: Theme.amber;
                     wrap: word-wrap;
                     vertical-alignment: center;

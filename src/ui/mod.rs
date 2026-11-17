@@ -55,6 +55,20 @@ fn overlay_attributes(attrs: winit::window::WindowAttributes) -> winit::window::
     attrs
 }
 
+/// The main window: a dark title bar that matches the sidebar.
+fn main_attributes(attrs: winit::window::WindowAttributes) -> winit::window::WindowAttributes {
+    let attrs = attrs.with_theme(Some(winit::window::Theme::Dark));
+    #[cfg(target_os = "windows")]
+    let attrs = {
+        use winit::platform::windows::{Color, WindowAttributesExtWindows};
+        attrs
+            .with_title_background_color(Some(Color::from_rgb(15, 16, 21)))
+            .with_title_text_color(Color::from_rgb(236, 237, 243))
+            .with_border_color(Some(Color::from_rgb(34, 37, 46)))
+    };
+    attrs
+}
+
 /// Opens the window and runs until the user quits.
 pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     slint::BackendSelector::new()
@@ -63,7 +77,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
             if CREATING_OVERLAY.with(Cell::get) {
                 overlay_attributes(attrs)
             } else {
-                attrs
+                main_attributes(attrs)
             }
         })
         .select()?;
@@ -88,6 +102,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     let hidden = start_hidden && settings.run_in_background && ctl.tray.is_some();
     if !hidden {
         ctl.app.show()?;
+        ctl.fit_to_screen();
     }
     slint::run_event_loop_until_quit()?;
     let _ = ctl.overlay.hide();
@@ -291,6 +306,25 @@ impl Ctl {
 
     pub(crate) fn go(&self, page: Page) {
         self.state().set_page(page);
+    }
+
+    /// Sizes the window to fit the screen (minus taskbar and title bar) and
+    /// centres it.
+    fn fit_to_screen(&self) {
+        self.app.window().with_winit_window(|w| {
+            let Some(m) = w.current_monitor().or_else(|| w.primary_monitor()) else {
+                return;
+            };
+            let scale = m.scale_factor();
+            let (mw, mh) = (m.size().width as f64, m.size().height as f64);
+            let origin = m.position();
+            let width = (1100.0 * scale).min(mw - 80.0 * scale);
+            let height = (700.0 * scale).min(mh - 150.0 * scale);
+            let _ = w.request_inner_size(winit::dpi::PhysicalSize::new(width, height));
+            let x = origin.x as f64 + ((mw - width) / 2.0).max(0.0);
+            let y = origin.y as f64 + ((mh - height - 90.0 * scale) / 2.0).max(0.0);
+            w.set_outer_position(winit::dpi::PhysicalPosition::new(x, y));
+        });
     }
 
     fn show_window(&self) {

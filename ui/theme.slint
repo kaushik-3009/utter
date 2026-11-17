@@ -2,16 +2,20 @@
 // Dark, calm, one violet accent.
 
 export global Theme {
-    out property <color> bg: #0c0d11;
-    out property <color> sidebar: #101116;
-    out property <color> card: #16181f;
-    out property <color> card-hi: #1d2029;
-    out property <color> field: #0f1015;
-    out property <color> border: #262934;
-    out property <color> text: #eaebf2;
-    out property <color> muted: #8e93a6;
-    out property <color> faint: #5c6174;
+    out property <color> bg: #0b0c10;
+    out property <color> sidebar: #0f1015;
+    out property <color> card: #14161c;
+    out property <color> card-hi: #1b1e26;
+    out property <color> field: #0e0f14;
+    out property <color> border: #22252e;
+    out property <color> border-soft: #1a1c23;
+    out property <color> text: #ecedf3;
+    out property <color> muted: #9095a8;
+    out property <color> faint: #5f6476;
     out property <color> accent: #8b7cff;
+    out property <color> accent-deep: #6c5ce7;
+    /// Widest the reading column gets on big windows.
+    out property <length> column: 880px;
     out property <color> accent-2: #5ec4ff;
     out property <color> red: #ff5e7a;
     out property <color> green: #42dc9b;
@@ -51,15 +55,33 @@ export global Theme {
 // ---------------------------------------------------------------------------
 
 export component Card inherits Rectangle {
-    in property <length> pad: 18px;
-    in property <length> gap: 8px;
+    in property <length> pad: 20px;
+    in property <length> gap: 10px;
     background: Theme.card;
-    border-color: Theme.border;
+    border-color: Theme.border-soft;
     border-width: 1px;
-    border-radius: 14px;
+    border-radius: 16px;
     VerticalLayout {
         padding: root.pad;
         spacing: root.gap;
+        @children
+    }
+}
+
+/// The page's reading column: centred, never wider than `Theme.column`,
+/// with comfortable margins. Put it inside a ScrollView for long pages.
+export component Column inherits HorizontalLayout {
+    in property <length> gap: 16px;
+    alignment: center;
+    padding-left: 32px;
+    padding-right: 32px;
+    padding-top: 28px;
+    padding-bottom: 32px;
+    VerticalLayout {
+        max-width: Theme.column;
+        horizontal-stretch: 1;
+        spacing: root.gap;
+        alignment: start;
         @children
     }
 }
@@ -68,18 +90,18 @@ export component Card inherits Rectangle {
 export component PageHeader inherits VerticalLayout {
     in property <string> title;
     in property <string> subtitle;
-    spacing: 2px;
-    padding-bottom: 12px;
+    spacing: 4px;
+    padding-bottom: 8px;
     Text {
         text: root.title;
-        font-size: 26px;
+        font-size: 24px;
         font-weight: 700;
         color: Theme.text;
     }
 
     Text {
         text: root.subtitle;
-        font-size: 14px;
+        font-size: 13.5px;
         color: Theme.muted;
         wrap: word-wrap;
     }
@@ -89,7 +111,7 @@ export component SectionLabel inherits Text {
     font-size: 11px;
     font-weight: 700;
     color: Theme.faint;
-    letter-spacing: 0.6px;
+    letter-spacing: 1px;
 }
 
 /// Muted helper text that wraps.
@@ -106,8 +128,8 @@ export component CardTitle inherits VerticalLayout {
     padding-bottom: 4px;
     Text {
         text: root.title;
-        font-size: 16px;
-        font-weight: 700;
+        font-size: 15px;
+        font-weight: 600;
         color: Theme.text;
     }
 
@@ -133,24 +155,30 @@ export component Btn inherits Rectangle {
     property <bool> solid: root.kind == 1 || root.kind == 3;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    min-height: root.kind == 0 ? 26px : (root.kind == 2 ? 32px : 36px);
+    min-height: root.kind == 0 ? 28px : 34px;
     border-radius: root.kind == 0 ? 8px : 10px;
     border-width: root.solid ? 0px : 1px;
-    border-color: ta.has-hover && root.enabled ? Theme.accent.with-alpha(0.6) : Theme.border;
-    background: root.kind == 1 ? (ta.has-hover ? Theme.accent.brighter(0.08) : Theme.accent)
-        : root.kind == 3 ? (ta.has-hover ? Theme.red : Theme.red.darker(0.12))
-        : root.kind == 2 ? (ta.has-hover ? #2c2f3c : Theme.card-hi)
+    border-color: ta.has-hover && root.enabled ? Theme.accent.with-alpha(0.55) : Theme.border;
+    background: root.kind == 1
+        ? (ta.pressed ? @linear-gradient(180deg, Theme.accent-deep 0%, Theme.accent-deep 100%)
+            : ta.has-hover ? @linear-gradient(180deg, #a196ff 0%, #7d6cf0 100%)
+            : @linear-gradient(180deg, Theme.accent 0%, Theme.accent-deep 100%))
+        : root.kind == 3 ? (ta.has-hover ? Theme.red : Theme.red.darker(0.15))
+        : root.kind == 2 ? (ta.has-hover ? #262935 : Theme.card-hi)
         : (ta.has-hover ? Theme.card-hi : transparent);
+    drop-shadow-blur: root.kind == 1 ? 14px : 0px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: Theme.accent.with-alpha(root.kind == 1 && root.enabled ? 0.28 : 0);
     opacity: root.enabled ? 1 : 0.45;
 
     HorizontalLayout {
-        padding-left: root.kind == 0 ? 10px : 14px;
+        padding-left: root.kind == 0 ? 11px : 16px;
         padding-right: self.padding-left;
         Text {
             text: root.text;
             color: root.solid ? white : (root.kind == 2 ? Theme.text : Theme.muted);
-            font-size: root.kind == 0 ? 12.5px : 14px;
-            font-weight: root.solid ? 600 : 400;
+            font-size: root.kind == 0 ? 12.5px : 13.5px;
+            font-weight: root.solid ? 600 : 500;
             vertical-alignment: center;
             horizontal-alignment: center;
         }
@@ -344,7 +372,7 @@ export component Orb inherits Rectangle {
     in property <float> level;
     callback clicked;
 
-    property <length> size: 168px;
+    property <length> size: 150px;
     property <length> base-r: root.size * 0.30;
     property <float> t: animation-tick() / 1s;
     property <color> tint: root.state == 1 ? Theme.red : (root.state == 2 ? Theme.accent-2 : Theme.accent);
@@ -459,33 +487,26 @@ export component NavItem inherits Rectangle {
     in property <bool> badge;
     callback clicked;
 
-    height: 38px;
-    border-radius: 10px;
-    background: root.selected ? Theme.soft(Theme.accent) : (ta.has-hover ? Theme.card : transparent);
-
-    if root.selected: Rectangle {
-        x: 0;
-        y: 9px;
-        width: 3px;
-        height: 20px;
-        border-radius: 2px;
-        background: Theme.accent;
-    }
+    height: 36px;
+    border-radius: 9px;
+    background: root.selected ? Theme.accent.with-alpha(0.13) : (ta.has-hover ? #ffffff0a : transparent);
+    animate background { duration: 120ms; }
 
     Icon {
         name: root.icon;
-        tint: root.selected ? Theme.text : Theme.muted;
-        x: 13px;
+        tint: root.selected ? Theme.accent : Theme.muted;
+        x: 12px;
         y: (root.height - self.height) / 2;
         width: 18px;
         height: 18px;
     }
 
     Text {
-        x: 42px;
+        x: 40px;
         y: (root.height - self.height) / 2;
         text: root.label;
-        font-size: 14.5px;
+        font-size: 14px;
+        font-weight: root.selected ? 600 : 400;
         color: root.selected ? Theme.text : Theme.muted;
     }
 

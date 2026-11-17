@@ -1,7 +1,7 @@
 // Shortcut, microphone, output, vocabulary, API keys, meetings.
 
 import { ScrollView, LineEdit, TextEdit, CheckBox, ComboBox, Slider } from "std-widgets.slint";
-import { Theme, Card, CardTitle, PageHeader, Muted, Btn, Pill, Kbd, Link } from "theme.slint";
+import { Theme, Card, CardTitle, Column, PageHeader, Muted, Btn, Pill, Kbd, Link } from "theme.slint";
 import { AppState, Prefs, ShortcutRow } from "state.slint";
 
 component Check inherits CheckBox {
@@ -103,13 +103,8 @@ export component SettingsPage inherits ScrollView {
     property <string> new-trigger;
     property <string> new-text;
 
-    VerticalLayout {
-        padding-left: 30px;
-        padding-right: 30px;
-        padding-top: 24px;
-        padding-bottom: 24px;
-        spacing: 12px;
-        alignment: start;
+    Column {
+        gap: 14px;
 
         PageHeader {
             title: "Settings";

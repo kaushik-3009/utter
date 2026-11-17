@@ -92,15 +92,15 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
     });
     state.set_welcome_perms(
         if cfg!(target_os = "macos") {
-            "macOS will ask for Microphone access the first time. To paste into other apps, also allow Utter (or your terminal, while developing) under System Settings → Privacy & Security → Accessibility."
+            "macOS asks for the microphone the first time. To paste into other apps, allow Utter under Privacy & Security → Accessibility."
         } else {
-            "Windows may ask for microphone access the first time. Allow it."
+            "Windows asks for the microphone the first time you record. Allow it."
         }
         .into(),
     );
     state.set_welcome_try(
         format!(
-            "Click into any text box, hold {} and say something. Let go and it appears. Bonus: select some text, hold {} and say “make this shorter”.",
+            "Click into any text box, hold {}, speak and let go. Select text and hold {} to edit it by voice.",
             hotkey::pretty(&settings.hotkey),
             hotkey::pretty(&settings.command_hotkey)
         )
