@@ -49,6 +49,10 @@ local-whisper = ["dep:whisper-rs"]
 # Experimental: a true streaming model (see src/streaming.rs). Too slow on
 # laptop CPUs for now (NVIDIA Nemotron 0.6B needs ~1 s per 1 s of speech).
 streaming = ["dep:sherpa-onnx"]
+# Tells the other people on a call apart (sherpa-onnx speaker diarization).
+# Needs the models in <models>/speakers and the sherpa-onnx DLLs next to the
+# exe; without them Utter runs as before. See src/speakers.rs.
+speakers = ["dep:sherpa-onnx"]
 # Apple-silicon GPU acceleration for on-device Whisper. Use: `cargo run --features metal`
 metal = ["local-whisper", "whisper-rs?/metal"]
 # NVIDIA GPU acceleration (needs the CUDA Toolkit to build).

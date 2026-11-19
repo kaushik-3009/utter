@@ -34,6 +34,7 @@ mod output;
 mod phonon;
 mod player;
 mod secrets;
+mod speakers;
 mod storage;
 #[cfg(feature = "streaming")]
 mod streaming;

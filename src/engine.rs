@@ -13,7 +13,7 @@ use crate::llm::{self, ChatMsg};
 use crate::output::{self, Cue};
 use crate::storage::{self, Dictation, Meeting};
 use crate::transcribe::{self, Segment};
-use crate::{app_context, calendar, detect, models, textproc};
+use crate::{app_context, calendar, detect, models, speakers, textproc};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TryRecvError};
 use parking_lot::Mutex;
 use std::collections::{BTreeMap, HashSet};
@@ -1586,7 +1586,7 @@ impl Worker {
             }
         };
         let my_notes = my_notes.lock().clone();
-        let meeting = Meeting {
+        let mut meeting = Meeting {
             id: id.clone(),
             title,
             started_at,
@@ -1604,6 +1604,13 @@ impl Worker {
             folder: String::new(),
             speaker_names: Default::default(),
         };
+        // Tell the other people apart by voice ("Them" becomes Speaker 1, 2…).
+        if meeting.has_system_audio && speakers::available() {
+            let path = meeting.system_audio_path();
+            if let Err(e) = speakers::label_meeting(&mut meeting.segments, &path) {
+                eprintln!("speakers: {e}");
+            }
+        }
         if let Err(e) = storage::save_meeting(&meeting) {
             self.toast(ToastKind::Error, format!("Couldn't save the meeting: {e}"));
         }
@@ -1827,6 +1834,12 @@ impl Worker {
                 }
             }
             storage::sort_segments(&mut segments);
+            if m.has_system_audio
+                && speakers::available()
+                && let Err(e) = speakers::label_meeting(&mut segments, &m.system_audio_path())
+            {
+                eprintln!("speakers: {e}");
+            }
             Ok(segments)
         })();
 

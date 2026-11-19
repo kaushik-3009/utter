@@ -11,4 +11,13 @@ fn main() {
         res.set_icon("ui/icons/app.ico");
         res.compile().expect("couldn't embed the Windows icon");
     }
+
+    // Speaker detection: load the sherpa-onnx DLL only when it's first used,
+    // so Utter.exe still starts on a computer without it.
+    if std::env::var_os("CARGO_FEATURE_SPEAKERS").is_some()
+        && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+    {
+        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:sherpa-onnx-c-api.dll");
+        println!("cargo:rustc-link-lib=delayimp");
+    }
 }

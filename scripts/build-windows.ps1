@@ -32,6 +32,10 @@ if ($gpu -eq "cuda") {
     $features += "cuda"
     if (-not $env:CUDA_PATH) { $env:CUDA_PATH = [Environment]::GetEnvironmentVariable("CUDA_PATH", "Machine") }
 }
+# Telling people on a call apart (sherpa-onnx; downloads its prebuilt DLLs on
+# the first build, or set SHERPA_ONNX_ARCHIVE_DIR to a folder that has them).
+# Set $env:SPEAKERS = "0" to leave it out.
+if ($env:SPEAKERS -ne "0" -and $env:NO_LOCAL -ne "1") { $features += "speakers" }
 
 # The GPU builds nest deep folders; MSBuild fails on paths over 260
 # characters, so they build in a short folder at the drive's root.
@@ -55,4 +59,9 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 New-Item -ItemType Directory -Force -Path dist | Out-Null
 Copy-Item (Join-Path $target "release\utter.exe") dist\Utter.exe -Force
+if ($features -contains "speakers") {
+    # Utter loads these from its own folder only (not System32's older
+    # onnxruntime.dll); without them speaker detection just stays off.
+    Get-ChildItem (Join-Path $target "release\*.dll") | Copy-Item -Destination dist -Force
+}
 Write-Host "Done: dist\Utter.exe (GPU: $gpu)"
