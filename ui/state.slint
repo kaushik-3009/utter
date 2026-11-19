@@ -19,17 +19,21 @@ export struct MdLine {
     marker: string,
     text: string,
     indent: float,
+    raw: string, // the text with its Markdown (bold etc.), for editing
 }
 
 export struct DictationRow {
     id: string,
     at: string,
+    day: string, // "Today", "Yesterday", "Friday", …
+    time: string, // "9:42"
     text: string,
     raw: string,
     command: string,
     has-raw: bool,
     style: string,
     meta: string,
+    selected: bool, // ticked for copy/delete together
 }
 
 export struct SegmentRow {
@@ -37,19 +41,55 @@ export struct SegmentRow {
     speaker: string,
     me: bool,
     text: string,
+    // Seconds into the recording (for playback).
+    start: float,
+    end: float,
+}
+
+/// An open task from a meeting's notes, for the to-do list across meetings.
+export struct TodoRow {
+    meeting: string, // id
+    title: string, // the meeting's
+    when: string,
+    line: int,
+    text: string,
+    done: bool, // ticked here; still shown so it can be unticked
+}
+
+export struct EventRow {
+    title: string,
+    when: string,
+    people: string,
+    now: bool,
 }
 
 export struct MeetingRow {
     id: string,
     title: string,
     sub: string,
+    group: string, // "Today", "Earlier this week", …
     has-notes: bool,
+}
+
+// A meeting an answer drew on, to open it from there.
+export struct SpeakerRow {
+    label: string,
+    name: string,
+    me: bool,
+}
+
+export struct SourceRow {
+    id: string,
+    title: string,
 }
 
 export struct ChatRow {
     mine: bool,
     text: string,
     lines: [MdLine],
+    sources: [SourceRow],
+    // Transcript moments the answer cites: id = seconds, title = "12:34".
+    moments: [SourceRow],
 }
 
 export struct MeetingDetail {
@@ -64,7 +104,10 @@ export struct MeetingDetail {
     busy: bool,
     asking: bool,
     my-notes: string,
+    // The AI notes as Markdown, for editing them.
+    notes: string,
     has-chat: bool,
+    folder: string,
 }
 
 export struct ChoiceRow {
@@ -94,10 +137,14 @@ export struct ShortcutRow {
     pretty: string,
     message: string,
     message-kind: int, // 0 info, 1 ok, 2 error
+    // A free shortcut to offer when this one is taken, and how it looks.
+    suggest: string,
+    suggest-pretty: string,
 }
 
 export struct RuleRow {
     app: string,
+    label: string, // how the app is usually written, like "VS Code"
     style: int,
 }
 
@@ -117,6 +164,7 @@ export global Prefs {
     in-out property <int> style;
     in-out property <int> hotkey-mode; // 0 hold, 1 toggle
     in-out property <bool> voice-commands;
+    in-out property <bool> live-typing;
     in-out property <bool> app-aware;
     in-out property <bool> auto-stop;
     in-out property <float> auto-stop-secs: 2.5;
@@ -156,6 +204,7 @@ export global Prefs {
     in-out property <bool> meeting-auto-notes;
     in-out property <bool> meeting-system-audio;
     in-out property <bool> detect-meetings;
+    in-out property <string> calendar-url;
     in-out property <int> meeting-template; // index into AppState.templates
     in-out property <string> custom-template;
     in-out property <float> chunk-secs: 25;
@@ -171,6 +220,8 @@ export global Prefs {
 
 export global AppState {
     in-out property <Page> page: Page.dictate;
+    // A Settings section to open at (4 = API keys), or -1. Settings clears it.
+    in-out property <int> settings-section: -1;
 
     // ---- Status (updated many times a second) ----
     in-out property <int> phase; // 0 idle, 1 recording, 2 transcribing, 3 polishing
@@ -182,7 +233,13 @@ export global AppState {
     in-out property <int> status-kind: 3;
     in-out property <string> dictate-keys;
     in-out property <string> command-keys;
+    // The same shortcuts split into keys, for key caps.
+    in-out property <[string]> dictate-caps;
+    in-out property <[string]> command-caps;
+    in-out property <[string]> paste-caps;
     in-out property <string> stt-label;
+    // The graphics card on-device Whisper runs on ("" = the processor).
+    in-out property <string> accelerator;
     in-out property <[Toast]> toasts;
 
     // ---- Static lists for combo boxes ----
@@ -195,6 +252,9 @@ export global AppState {
 
     // ---- Dictate page ----
     in-out property <string> idle-line;
+    in-out property <string> today;
+    in-out property <string> history-summary; // "Monday, 17 November"
+    in-out property <string> stats-line; // "You've said 1,240 words today, …"
     in-out property <string> working-line;
     in-out property <string> working-sub;
     in-out property <string> style-hint;
@@ -217,6 +277,16 @@ export global AppState {
     // ---- Meetings page ----
     in-out property <string> detected-call;
     in-out property <string> meeting-title;
+    // Coming up, from your calendar.
+    in-out property <[EventRow]> events;
+    // Open action items across meetings, newest meeting first.
+    in-out property <[TodoRow]> todos;
+    in-out property <int> todos-open;
+    callback tick-todo(string, int);
+    in-out property <string> calendar-error;
+    // The banner's sentence and the title its "Start notes" uses.
+    in-out property <string> call-text;
+    in-out property <string> call-title;
     in-out property <string> live-notes;
     in-out property <string> live-title;
     in-out property <string> live-clock;
@@ -231,6 +301,11 @@ export global AppState {
     in-out property <string> live-placeholder;
     in-out property <[SegmentRow]> live-segments;
     in-out property <string> meeting-search;
+    // Words to find in the open meeting's transcript ("" = show all).
+    in-out property <string> transcript-search;
+    // Folders you've filed meetings in, and the one the list shows ("" = all).
+    in-out property <[string]> folders;
+    in-out property <string> folder-filter;
     in-out property <int> meeting-total;
     in-out property <[MeetingRow]> meetings;
     in-out property <string> selected-meeting;
@@ -240,13 +315,32 @@ export global AppState {
     in-out property <[MdLine]> notes-lines;
     in-out property <[MdLine]> my-notes-lines;
     in-out property <[SegmentRow]> transcript;
+    // Speakers in the open meeting, for renaming.
+    in-out property <[SpeakerRow]> speakers;
+    // The meeting's invited people, offered when naming a speaker.
+    in-out property <[string]> attendee-names;
+    // Playback of the open meeting's recording.
+    in-out property <bool> playing;
+    in-out property <string> play-label;
+    in-out property <float> play-at;
     in-out property <[ChatRow]> chat;
     in-out property <bool> llm-ready;
     in-out property <[string]> quick-prompts;
+    // Asking across all meetings.
+    in-out property <bool> all-open;
+    in-out property <[ChatRow]> all-chat;
+    in-out property <bool> all-asking;
+    in-out property <[string]> all-prompts: [
+        "What did I commit to this week?",
+        "Summarise this week's meetings",
+        "What's still open across my meetings?",
+        "What did people say about pricing?",
+    ];
 
     // ---- History page ----
     in-out property <string> history-search;
     in-out property <int> history-total;
+    in-out property <int> history-selected-count;
     in-out property <[DictationRow]> history;
     in-out property <[string]> history-chips;
     in-out property <string> history-saved;
@@ -271,6 +365,9 @@ export global AppState {
     // ---- Settings page ----
     in-out property <[ShortcutRow]> shortcuts;
     in-out property <[RuleRow]> rules;
+    in-out property <bool> all-rules;
+    in-out property <int> rules-total;
+    callback show-all-rules();
     in-out property <[SnippetRow]> snippets;
     in-out property <string> data-dir;
     in-out property <string> version;
@@ -280,6 +377,11 @@ export global AppState {
     callback cancel-dictation();
     callback copy(string);
     callback open-url(string);
+    // The Open dialog for an exported calendar; "" if cancelled.
+    callback pick-calendar-file() -> string;
+    // Running on the sample data, with canned AI answers.
+    in property <bool> demo;
+    in property <bool> can-pick-files: true;
     callback download-base();
     callback download-current();
     callback finish-onboarding();
@@ -290,6 +392,7 @@ export global AppState {
     callback pause-meeting();
     callback dismiss-call();
     callback meeting-search-changed();
+    callback set-folder(string, string);
     callback select-meeting(string);
     callback rename-meeting(string, string);
     callback delete-meeting(string);
@@ -297,17 +400,35 @@ export global AppState {
     callback retranscribe(string);
     callback set-template(string, int);
     callback save-my-notes(string, string);
+    callback save-notes(string, string);
+    // Tick a task in a meeting's AI notes: meeting id, line number.
+    callback toggle-task(string, int);
+    callback rename-speaker(string, string, string);
+    // Meeting, your notes (true) or the AI's, line, text; and adding a line after.
+    callback edit-note-line(string, bool, int, string);
+    callback add-note-line(string, bool, int, string);
+    callback play-from(string, float);
+    callback stop-playback();
     callback ask(string, string);
     callback clear-chat(string);
+    callback ask-all(string);
+    callback clear-all-chat();
     callback copy-notes(string);
     callback copy-transcript(string, bool);
     callback copy-markdown(string);
+    // Meeting id and "slack" (copy, formatted for Slack) or "email" (opens a draft).
+    callback share-meeting(string, string);
     callback open-meeting-folder(string);
 
     // ---- History ----
     callback history-search-changed();
     callback delete-dictation(string);
     callback clear-history();
+    // Ticking several dictations: true = tick every one shown, false = none.
+    callback tick-dictation(string);
+    callback select-dictations(bool);
+    callback copy-selected-dictations();
+    callback delete-selected-dictations();
 
     // ---- Models ----
     callback pick-stt(int);

@@ -34,6 +34,9 @@ slint = { version = "~1.18.1", default-features = false, features = [
     "unstable-winit-030",
 ] }
 whisper-rs = { version = "0.16.0", optional = true }
+# True streaming speech-to-text (NVIDIA Nemotron via sherpa-onnx). Shared
+# library because its static one uses /MT and whisper.cpp uses /MD.
+sherpa-onnx = { version = "=2.0.1", default-features = false, features = ["shared"], optional = true }
 
 [build-dependencies]
 slint-build = "~1.18.1"
@@ -43,8 +46,15 @@ winresource = "0.1"
 # On-device Whisper (needs `cmake` to build). Turn off with `--no-default-features`.
 default = ["local-whisper"]
 local-whisper = ["dep:whisper-rs"]
+# Experimental: a true streaming model (see src/streaming.rs). Too slow on
+# laptop CPUs for now (NVIDIA Nemotron 0.6B needs ~1 s per 1 s of speech).
+streaming = ["dep:sherpa-onnx"]
 # Apple-silicon GPU acceleration for on-device Whisper. Use: `cargo run --features metal`
 metal = ["local-whisper", "whisper-rs?/metal"]
+# NVIDIA GPU acceleration (needs the CUDA Toolkit to build).
+cuda = ["local-whisper", "whisper-rs?/cuda"]
+# GPU acceleration on any card with Vulkan drivers (needs the Vulkan SDK to build).
+vulkan = ["local-whisper", "whisper-rs?/vulkan"]
 
 [profile.dev]
 # Smaller debug info = less RAM and disk while compiling (this Mac has 8 GB).

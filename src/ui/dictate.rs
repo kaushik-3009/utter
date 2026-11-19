@@ -97,7 +97,7 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
     );
     state.set_welcome_try(
         format!(
-            "Click into any text box, hold {}, say a sentence and let go. Later, select text and hold {} to edit it by voice.",
+            "Hold {} anywhere, speak, and let go: your words appear where the cursor is. Later, select text and hold {} to change it by voice.",
             hotkey::pretty(&settings.hotkey),
             hotkey::pretty(&settings.command_hotkey)
         )
@@ -122,7 +122,7 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
         }
         SttProvider::Local | SttProvider::Custom | SttProvider::Phonon => None,
         p if settings.stt_key().trim().is_empty() => Some(format!(
-            "{} needs an API key. Add it in Settings → Keys.",
+            "{} needs an API key. Add it in Settings → API keys.",
             p.label()
         )),
         _ => None,
@@ -139,12 +139,16 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
     );
 
     // ---- Writing style ----
-    let effective = if settings.polish {
-        settings.style
+    // The chosen tone's description; with AI polish off you get Verbatim.
+    let hint = if settings.polish {
+        settings.style.hint().to_string()
     } else {
-        WritingStyle::Verbatim
+        format!(
+            "{} Pick another tone and AI tidies your words to match.",
+            WritingStyle::Verbatim.hint()
+        )
     };
-    state.set_style_hint(effective.hint().into());
+    state.set_style_hint(hint.into());
     let smart = if settings.polish && settings.app_aware && !settings.app_rules.is_empty() {
         // "Clean in Slack, Discord; Email in Mail, Outlook", not one line per app.
         let mut groups: Vec<(WritingStyle, Vec<String>)> = Vec::new();
@@ -169,15 +173,29 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
         String::new()
     };
     state.set_smart_hint(smart.into());
-    let needs_llm =
-        if settings.polish && settings.style != WritingStyle::Verbatim && !settings.llm_ready() {
+    let needs_llm = if settings.polish
+        && settings.style != WritingStyle::Verbatim
+        && !settings.llm_ready()
+    {
+        // "an OpenRouter key", "a Groq key".
+        let label = settings.llm_provider.label();
+        let key = if label.starts_with(['A', 'E', 'I', 'O', 'U']) {
+            format!("an {label} key")
+        } else {
+            format!("a {label} key")
+        };
+        if settings.style == WritingStyle::Clean {
             format!(
-                "Needs an AI provider. Add a {} key, or switch to Ollama.",
-                settings.llm_provider.label()
+                "Without an AI service, Utter tidies on this computer: ums and repeated words go. Add {key} for the full tone.",
             )
         } else {
-            String::new()
-        };
+            format!(
+                "Without an AI service, Utter only tidies on this computer (ums and repeated words go). Add {key} for this tone.",
+            )
+        }
+    } else {
+        String::new()
+    };
     state.set_needs_llm(needs_llm.into());
 
     // ---- Stats ----
@@ -207,6 +225,8 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
         .lists
         .stats
         .set(stats, |m| state.set_stats(m));
+    state.set_today(chrono::Local::now().format("%A, %-d %B").to_string().into());
+    state.set_stats_line(stats_line(&st).into());
     state.set_streak(if st.streak > 1 {
         format!("{}-day streak", st.streak).into()
     } else {
@@ -225,10 +245,11 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
                 }
                 .into(),
             );
-            let mut meta = format!("{} · {:.1}s · {}", d.at, d.secs, d.style.label());
+            let mut meta = short_when(&d.at);
             if let Some(app) = &d.app {
-                meta.push_str(&format!(" · in {app}"));
+                meta.push_str(&format!(" in {}", title_case(app)));
             }
+            meta.push_str(&format!(" · {}", d.style.label()));
             state.set_last_meta(meta.into());
             state.set_last_command(d.command.clone().unwrap_or_default().into());
             state.set_last_text(d.text.as_str().into());
@@ -239,6 +260,56 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
             });
         }
         None => state.set_has_last(false),
+    }
+}
+
+/// "You've said 1,240 words today, about 25 minutes of typing saved."
+fn stats_line(st: &Stats) -> String {
+    if st.total_words == 0 {
+        return String::new();
+    }
+    let saved = match crate::storage::time_saved(st.minutes_saved) {
+        Some(t) => format!("{t} of typing saved"),
+        None => "every one of them typed for you".to_string(),
+    };
+    let mut line = if st.today_words > 0 {
+        format!(
+            "You've said {} words today, {saved}.",
+            thousands(st.today_words)
+        )
+    } else {
+        format!("{} words so far, {saved}.", thousands(st.total_words))
+    };
+    if st.streak > 1 {
+        line.push_str(&format!(" {} days in a row.", st.streak));
+    }
+    line
+}
+
+/// 41880 → "41,880".
+pub(super) fn thousands(n: usize) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// "2026-11-17 09:42" → "9:42" today, "Yesterday 18:05", or "14 Nov, 18:05".
+pub(super) fn short_when(at: &str) -> String {
+    let Ok(t) = chrono::NaiveDateTime::parse_from_str(at, "%Y-%m-%d %H:%M") else {
+        return at.to_string();
+    };
+    let today = chrono::Local::now().date_naive();
+    let time = t.format("%H:%M").to_string();
+    match (today - t.date()).num_days() {
+        0 => time,
+        1 => format!("Yesterday {time}"),
+        _ => format!("{}, {time}", t.format("%-d %b")),
     }
 }
 
@@ -312,9 +383,24 @@ impl Stats {
 }
 
 /// "visual studio code" → "Visual Studio Code".
-fn title_case(s: &str) -> String {
+pub(super) fn title_case(s: &str) -> String {
     s.split_whitespace()
         .map(|w| {
+            // Names that don't follow the usual capitalisation.
+            match w {
+                "chatgpt" => return "ChatGPT".to_string(),
+                "vscode" => return "VS Code".to_string(),
+                "iterm" | "iterm2" => return "iTerm".to_string(),
+                "whatsapp" => return "WhatsApp".to_string(),
+                "linkedin" => return "LinkedIn".to_string(),
+                "github" => return "GitHub".to_string(),
+                "code" => return "VS Code".to_string(),
+                "msedge" => return "Edge".to_string(),
+                "winword" => return "Word".to_string(),
+                "powerpnt" => return "PowerPoint".to_string(),
+                "ms-teams" | "msteams" => return "Teams".to_string(),
+                _ => {}
+            }
             let mut c = w.chars();
             match c.next() {
                 Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),

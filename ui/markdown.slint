@@ -1,48 +1,229 @@
 // Shows Markdown that Rust has already split into lines (see src/ui/markdown.rs):
-// headings, bullets, tasks, numbered lists and paragraphs.
+// headings, bullets, tasks, numbered lists and paragraphs. When editable,
+// click a line to change it in place (its bullet, box or heading stays), and
+// press Enter to add the next point below, the way you would in a doc.
 
-import { Theme } from "theme.slint";
+import { Theme, Link } from "theme.slint";
+import { LineEdit } from "controls.slint";
 import { MdLine } from "state.slint";
 
 export component Markdown inherits VerticalLayout {
     in property <[MdLine]> lines;
+    // Tasks can be ticked when this is set; reports the line number.
+    in property <bool> tickable;
+    // Lines can be edited and added in place.
+    in property <bool> editable;
+    callback ticked(int);
+    callback edit-line(int, string);
+    callback add-line(int, string);
+    // The line being edited, and the line a new one is being added after.
+    property <int> editing: -1;
+    property <int> adding: -1;
+
+    // What's typed in the open fields, so it can be saved when you move on.
+    property <string> draft;
+    property <string> add-draft;
+    // What's shown (the meeting id): a new one closes any open field.
+    in property <string> key;
+    changed key => {
+        root.editing = -1;
+        root.adding = -1;
+        root.draft = "";
+        root.add-draft = "";
+    }
+
+    // Saves whatever is open before you click elsewhere in the notes, and says
+    // where line `i` will be afterwards (a saved new point shifts lines down).
+    function commit(i: int) -> int {
+        let target = (root.adding != -1 && root.add-draft != "" && i > root.adding) ? i + 1 : i;
+        // An emptied line isn't removed this way, only by Enter or Done.
+        if root.editing != -1 && root.draft != "" && root.draft != root.lines[root.editing].text {
+            root.edit-line(root.editing, root.draft);
+        }
+        if root.adding != -1 && root.add-draft != "" {
+            root.add-line(root.adding, root.add-draft);
+        }
+        root.editing = -1;
+        root.adding = -1;
+        root.add-draft = "";
+        target
+    }
     spacing: 4px;
     alignment: start;
 
-    for l in root.lines: HorizontalLayout {
-        padding-left: (l.kind >= 4 && l.kind <= 7) ? (l.indent + 2) * 1px : 0px;
-        padding-top: l.kind == 2 ? 12px : (l.kind == 1 ? 8px : (l.kind == 3 ? 6px : 0px));
-        spacing: 8px;
+    function size-of(kind: int) -> length {
+        kind == 1 ? 22px : (kind == 2 ? 20px : (kind == 3 ? 17px : (kind == 0 ? 4px : 14px)))
+    }
 
-        // Bullets and numbers.
-        if l.kind == 4 || l.kind == 7: Text {
-            text: l.marker;
-            color: Theme.faint;
-            horizontal-stretch: 0;
-        }
+    for l[i] in root.lines: VerticalLayout {
+        spacing: 4px;
+        HorizontalLayout {
+            padding-left: (l.kind >= 4 && l.kind <= 7) ? (l.indent + 2) * 1px : 0px;
+            padding-top: l.kind == 2 ? 12px : (l.kind == 1 ? 8px : (l.kind == 3 ? 6px : 0px));
+            spacing: 8px;
 
-        // Tasks: a small square, filled when done.
-        if l.kind == 5 || l.kind == 6: VerticalLayout {
-            padding-top: 4px;
-            alignment: start;
-            Rectangle {
-                width: 12px;
-                height: 12px;
-                border-radius: 3px;
-                border-width: 1.5px;
-                border-color: l.kind == 6 ? Theme.green : Theme.faint;
-                background: l.kind == 6 ? Theme.green : transparent;
+            // Bullets and numbers.
+            if l.kind == 4 || l.kind == 7: Text {
+                text: l.marker;
+                color: Theme.faint;
+                horizontal-stretch: 0;
+                vertical-alignment: root.editing == i ? center : top;
+            }
+
+            // Tasks: a small square, filled when done.
+            if l.kind == 5 || l.kind == 6: VerticalLayout {
+                padding-top: root.editing == i ? 0px : 4px;
+                alignment: root.editing == i ? center : start;
+                Rectangle {
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 3px;
+                    border-width: 1.5px;
+                    border-color: l.kind == 6 ? Theme.green : (box-ta.has-hover ? Theme.muted : Theme.faint);
+                    background: l.kind == 6 ? Theme.green : transparent;
+                    if l.kind == 6: Path {
+                        width: 8px;
+                        height: 6px;
+                        commands: "M 0.5 3 L 3 5.5 L 7.5 0.5";
+                        stroke: white;
+                        stroke-width: 1.6px;
+                        viewbox-width: 8;
+                        viewbox-height: 6;
+                    }
+                    box-ta := TouchArea {
+                        enabled: root.tickable;
+                        mouse-cursor: root.tickable ? pointer : default;
+                        clicked => {
+                            root.ticked(i);
+                        }
+                    }
+                }
+            }
+
+            if root.editing != i: Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 4px;
+                background: root.editable && line-ta.has-hover && l.kind != 0 ? Theme.card : transparent;
+                VerticalLayout {
+                    Text {
+                        text: l.text;
+                        wrap: word-wrap;
+                        font-family: l.kind >= 1 && l.kind <= 3 ? Theme.serif : Theme.sans;
+                        font-size: root.size-of(l.kind);
+                        font-weight: 400;
+                        color: l.kind == 6 ? Theme.muted : Theme.text;
+                    }
+                }
+
+                line-ta := TouchArea {
+                    enabled: root.editable && l.kind != 0;
+                    mouse-cursor: self.enabled ? text : default;
+                    clicked => {
+                        let at = root.commit(i);
+                        root.draft = l.text;
+                        root.editing = at;
+                    }
+                }
+            }
+
+            if root.editing == i: HorizontalLayout {
+                spacing: 12px;
+                horizontal-stretch: 1;
+                line-ed := LineEdit {
+                    text <=> root.draft;
+                    font-size: root.size-of(l.kind);
+                    // As tall as the line it replaces, so nothing below jumps.
+                    height: root.size-of(l.kind) * 1.45;
+                    accepted => {
+                        root.edit-line(i, root.draft);
+                        root.editing = -1;
+                        // Enter carries on with a new point below, as in a doc.
+                        if root.draft != "" {
+                            root.adding = i;
+                        }
+                    }
+                    init => {
+                        self.focus();
+                    }
+                }
+
+                Link {
+                    text: "Done";
+                    font-size: 12.5px;
+                    vertical-alignment: center;
+                    clicked => {
+                        root.edit-line(i, root.draft);
+                        root.editing = -1;
+                    }
+                }
             }
         }
 
-        Text {
-            text: l.text;
-            wrap: word-wrap;
-            horizontal-stretch: 1;
-            font-family: l.kind >= 1 && l.kind <= 3 ? Theme.serif : Theme.sans;
-            font-size: l.kind == 1 ? 22px : (l.kind == 2 ? 20px : (l.kind == 3 ? 17px : (l.kind == 0 ? 4px : 14px)));
-            font-weight: 400;
-            color: l.kind == 6 ? Theme.muted : Theme.text;
+        // A new point after this line.
+        if root.adding == i: HorizontalLayout {
+            padding-left: (l.kind >= 4 && l.kind <= 7) ? (l.indent + 2) * 1px : 2px;
+            spacing: 8px;
+            // What the new line will be: an open task under tasks, else a bullet.
+            if l.kind == 5 || l.kind == 6: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 3px;
+                    border-width: 1.5px;
+                    border-color: Theme.faint;
+                }
+            }
+            if l.kind != 5 && l.kind != 6 && l.kind != 8: Text {
+                text: "•";
+                color: Theme.faint;
+                vertical-alignment: center;
+            }
+            add-ed := LineEdit {
+                placeholder-text: "New point, then Enter. Empty Enter to stop.";
+                font-size: 14px;
+                text <=> root.add-draft;
+                height: 20px;
+                accepted => {
+                    if root.add-draft == "" {
+                        root.adding = -1;
+                    } else {
+                        root.add-line(i, root.add-draft);
+                        // Keep going: the next one goes after the line just added.
+                        root.adding = i + 1;
+                        root.add-draft = "";
+                    }
+                }
+                init => {
+                    self.focus();
+                }
+            }
+
+            Link {
+                text: "Done";
+                font-size: 12.5px;
+                vertical-alignment: center;
+                clicked => {
+                    if root.add-draft != "" {
+                        root.add-line(i, root.add-draft);
+                        root.add-draft = "";
+                    }
+                    root.adding = -1;
+                }
+            }
+        }
+    }
+
+    if root.editable && root.adding == -1 && root.lines.length > 0: HorizontalLayout {
+        padding-top: 6px;
+        alignment: start;
+        Link {
+            text: "+ Add a line";
+            font-size: 12.5px;
+            color: self.hovered ? Theme.accent : Theme.faint;
+            clicked => {
+                root.adding = root.commit(root.lines.length - 1);
+            }
         }
     }
 }

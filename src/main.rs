@@ -19,16 +19,24 @@
 mod app_context;
 mod audio;
 mod autostart;
+mod calendar;
 mod config;
+mod demo;
 mod detect;
 mod engine;
 mod hotkey;
+mod keyhook;
+mod live;
 mod llm;
 mod models;
 mod net;
 mod output;
+mod phonon;
+mod player;
 mod secrets;
 mod storage;
+#[cfg(feature = "streaming")]
+mod streaming;
 mod templates;
 mod textproc;
 mod transcribe;
@@ -37,5 +45,6 @@ mod ui;
 fn main() -> Result<(), slint::PlatformError> {
     // Started by "Launch at login": open tucked away in the tray / menu bar.
     let background = std::env::args().any(|a| a == "--background");
+    demo::seed();
     ui::run(background)
 }

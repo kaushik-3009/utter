@@ -109,6 +109,43 @@ impl Recorder {
         let thread = std::thread::Builder::new()
             .name("utter-mic".into())
             .spawn(move || {
+                // For testing: UTTER_FAKE_MIC=clip.wav (16 kHz mono) plays a
+                // recording in real time instead of opening the microphone.
+                if let (Source::Mic(_), Ok(path)) = (&source, std::env::var("UTTER_FAKE_MIC")) {
+                    let clip: Vec<f32> = hound::WavReader::open(&path)
+                        .map(|mut r| {
+                            r.samples::<i16>()
+                                .map(|s| s.unwrap_or(0) as f32 / 32768.0)
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let _ = ready_tx.send(Ok(TARGET_RATE));
+                    let started = std::time::Instant::now();
+                    let mut pos = 0;
+                    loop {
+                        if stop_rx
+                            .recv_timeout(std::time::Duration::from_millis(20))
+                            .is_ok()
+                        {
+                            return;
+                        }
+                        // Keep to real time (timers on Windows wake up late).
+                        let due = (started.elapsed().as_secs_f64() * TARGET_RATE as f64) as usize;
+                        let frame = due.saturating_sub(pos);
+                        if frame == 0 {
+                            continue;
+                        }
+                        let mut chunk = vec![0.0f32; frame];
+                        if pos < clip.len() {
+                            let end = (pos + frame).min(clip.len());
+                            chunk[..end - pos].copy_from_slice(&clip[pos..end]);
+                        }
+                        pos += frame;
+                        let rms = (chunk.iter().map(|s| s * s).sum::<f32>() / frame as f32).sqrt();
+                        thread_level.set((rms * 6.0).min(1.0));
+                        thread_buffer.lock().extend_from_slice(&chunk);
+                    }
+                }
                 let stream = match open_stream(&source, thread_buffer, thread_level) {
                     Ok((stream, rate)) => {
                         let _ = ready_tx.send(Ok(rate));
@@ -157,6 +194,17 @@ impl Recorder {
 
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
+    }
+
+    /// Stops the microphone. Anything not drained yet is returned at the
+    /// device's own rate (for a `Resampler`).
+    pub fn stop_raw(mut self) -> Vec<f32> {
+        let _ = self.stop_tx.send(());
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+        self.level.set(0.0);
+        self.drain_raw()
     }
 
     /// Stops the microphone. Anything not drained yet is returned (16 kHz).
@@ -235,10 +283,15 @@ where
     f32: cpal::FromSample<T>,
 {
     let channels = config.channels.max(1) as usize;
+    let mut boosted = false;
     device
         .build_input_stream::<T, _, _>(
             config,
             move |data: &[T], _info| {
+                if !boosted {
+                    boosted = true;
+                    raise_thread_priority();
+                }
                 let mut sum_sq = 0.0f32;
                 let mut mono = Vec::with_capacity(data.len() / channels + 1);
                 for frame in data.chunks(channels) {
@@ -259,6 +312,26 @@ where
         )
         .map_err(|e| format!("Couldn't open the microphone: {e}"))
 }
+
+/// Makes the audio thread time-critical, as audio apps do. Otherwise a busy
+/// CPU (speech-to-text on every core) can keep it waiting long enough for
+/// the sound driver's buffer to overflow, and bits of what you said are lost.
+#[cfg(target_os = "windows")]
+fn raise_thread_priority() {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThread() -> isize;
+        fn SetThreadPriority(thread: isize, priority: i32) -> i32;
+    }
+    const THREAD_PRIORITY_TIME_CRITICAL: i32 = 15;
+    unsafe {
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+    }
+}
+
+/// Core Audio already runs its callbacks on a real-time thread.
+#[cfg(not(target_os = "windows"))]
+fn raise_thread_priority() {}
 
 // ---------------------------------------------------------------------------
 // Resampling

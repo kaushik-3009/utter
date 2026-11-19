@@ -3,6 +3,7 @@
 //! draws the lines.
 
 use super::MdLine;
+use crate::storage::md_plain as plain;
 
 pub fn lines(md: &str) -> Vec<MdLine> {
     let mut out = Vec::new();
@@ -38,6 +39,7 @@ pub fn lines(md: &str) -> Vec<MdLine> {
             kind,
             marker: marker.into(),
             text: plain(text).into(),
+            raw: crate::storage::line_parts(line).1.into(),
             indent,
         });
     }
@@ -68,16 +70,13 @@ fn numbered(s: &str) -> Option<(&str, &str)> {
     }
 }
 
-/// Drops inline markers (**bold**, `code`) — we render everything plain.
-fn plain(s: &str) -> String {
-    s.replace("**", "").replace("__", "").replace('`', "")
-}
-
 #[cfg(test)]
 mod tests {
     #[test]
     fn parses_list_markers() {
         assert_eq!(super::checkbox("- [ ] Ship it"), Some((false, "Ship it")));
+        assert_eq!(super::plain("*Demo:* a **bold** `x`"), "Demo: a bold x");
+        assert_eq!(super::plain("2 * 3"), "2 * 3");
         assert_eq!(super::numbered("12. Twelve"), Some(("12", "Twelve")));
         assert_eq!(super::numbered("v1. nope"), None);
         assert_eq!(super::plain("**Bold** and `code`"), "Bold and code");

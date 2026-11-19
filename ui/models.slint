@@ -1,8 +1,9 @@
-// Choose the speech engine (on-device or bring-your-own-key) and the AI that
-// polishes text and writes meeting notes.
+// Speech & AI: what hears you (on-device Whisper or a cloud service) and the
+// AI that tidies dictation and writes meeting notes.
 
-import { ScrollView, LineEdit, ProgressIndicator } from "std-widgets.slint";
-import { Theme, Card, Column, PageHeader, SectionLabel, Muted, Btn, Pill, Chip } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Card, Column, PageHeader, Muted, Btn, Link, Kbd } from "theme.slint";
+import { LineEdit, ComboBox } from "controls.slint";
 import { AppState, Prefs, Page, ModelRow } from "state.slint";
 
 /// One engine in the list: a radio, its name, and a line about it.
@@ -14,8 +15,8 @@ component ChoiceRow inherits Rectangle {
     callback clicked;
 
     HorizontalLayout {
-        padding-top: 9px;
-        padding-bottom: 9px;
+        padding-top: 8px;
+        padding-bottom: 8px;
         spacing: 12px;
         VerticalLayout {
             padding-top: 3px;
@@ -31,9 +32,9 @@ component ChoiceRow inherits Rectangle {
 
         VerticalLayout {
             horizontal-stretch: 1;
-            spacing: 2px;
+            spacing: 1px;
             HorizontalLayout {
-                spacing: 10px;
+                spacing: 8px;
                 alignment: start;
                 Text {
                     text: root.title;
@@ -42,9 +43,21 @@ component ChoiceRow inherits Rectangle {
                     vertical-alignment: center;
                 }
 
-                if root.is-private: Chip {
-                    text: "Private";
-                    tint: Theme.green;
+                if root.is-private: Rectangle {
+                    border-radius: 9px;
+                    border-width: 1px;
+                    border-color: #c9d6cc;
+                    HorizontalLayout {
+                        padding-left: 7px;
+                        padding-right: 7px;
+                        Text {
+                            text: "Private";
+                            font-size: 11px;
+                            font-weight: 500;
+                            color: Theme.accent;
+                            vertical-alignment: center;
+                        }
+                    }
                 }
             }
 
@@ -65,43 +78,73 @@ component ChoiceRow inherits Rectangle {
     }
 }
 
-/// Download / progress / use / delete buttons for one model.
+/// A thin progress line.
+component Progress inherits Rectangle {
+    in property <float> value;
+    height: 3px;
+    border-radius: 1.5px;
+    background: Theme.border-soft;
+    Rectangle {
+        x: 0;
+        width: parent.width * Math.clamp(root.value, 0, 1);
+        height: parent.height;
+        border-radius: 1.5px;
+        background: Theme.accent;
+    }
+}
+
+/// What you can do with a model right now: its progress, "In use", or a button.
 component ModelActions inherits HorizontalLayout {
     in property <ModelRow> m;
-    spacing: 8px;
+    spacing: 10px;
     alignment: end;
 
-    if root.m.downloading: ProgressIndicator {
-        width: 160px;
-        height: 8px;
-        progress: root.m.progress;
+    if root.m.downloading: VerticalLayout {
+        alignment: center;
+        Progress {
+            width: 140px;
+            value: root.m.progress;
+        }
     }
     if root.m.downloading: Text {
+        width: 36px;
         text: Math.round(root.m.progress * 100) + "%";
         font-size: 12.5px;
         color: Theme.muted;
+        horizontal-alignment: right;
         vertical-alignment: center;
     }
     if root.m.failed: Text {
-        text: root.m.can-retry ? "Failed" : "Download failed";
+        text: "Download failed";
+        font-size: 13px;
         color: Theme.red;
         vertical-alignment: center;
     }
-    if root.m.failed && root.m.can-retry: Btn {
-        text: "Retry";
+    if root.m.failed && root.m.can-retry: Link {
+        text: "Try again";
+        vertical-alignment: center;
         clicked => {
             AppState.download-model(root.m.file);
         }
     }
-    if !root.m.downloading && !root.m.failed && root.m.downloaded && !root.m.in-use: Btn {
+    if !root.m.downloading && !root.m.failed && root.m.downloaded && root.m.in-use: Text {
+        text: "In use";
+        font-size: 13px;
+        font-weight: 500;
+        color: Theme.accent;
+        vertical-alignment: center;
+    }
+    if !root.m.downloading && !root.m.failed && root.m.downloaded && !root.m.in-use: Link {
         text: "Delete";
+        color: self.hovered ? Theme.red : Theme.muted;
+        vertical-alignment: center;
         clicked => {
             AppState.delete-model(root.m.file);
         }
     }
     if !root.m.downloading && !root.m.failed && root.m.downloaded && !root.m.in-use: Btn {
         text: "Use";
-        kind: 1;
+        kind: 2;
         clicked => {
             AppState.use-model(root.m.file);
         }
@@ -115,57 +158,69 @@ component ModelActions inherits HorizontalLayout {
     }
 }
 
+/// "Key added" / "Needs a key" with a link to Settings.
 component KeyStatus inherits HorizontalLayout {
     in property <bool> has-key;
     in property <bool> needs-key;
+    // The demo answers with canned text, so a missing key isn't a problem.
+    in property <bool> sample;
     spacing: 8px;
     alignment: start;
-    Chip {
-        text: !root.needs-key ? "No key needed" : (root.has-key ? "API key added" : "API key missing");
-        tint: !root.needs-key || root.has-key ? Theme.green : Theme.amber;
+    min-height: 30px;
+    Text {
+        text: !root.needs-key ? "No key needed." : (root.has-key ? "Your key is added." : (root.sample ? "The demo uses sample answers." : "This needs an API key."));
+        font-size: 13px;
+        color: !root.needs-key || root.has-key || root.sample ? Theme.muted : Theme.amber;
+        vertical-alignment: center;
     }
 
-    if root.needs-key: Btn {
-        text: root.has-key ? "Change key" : "Add key";
+    if root.needs-key: Link {
+        text: root.has-key ? "Change it in Settings" : "Add one in Settings";
+        vertical-alignment: center;
         clicked => {
+            AppState.settings-section = 4;
             AppState.page = Page.settings;
         }
     }
 }
 
+/// A labelled field: the name on the left, an underlined input on the right.
 component Field inherits HorizontalLayout {
     in property <string> label;
-    spacing: 10px;
+    spacing: 16px;
+    min-height: 36px;
     Text {
         width: 110px;
         text: root.label;
-        color: Theme.muted;
+        color: Theme.text;
         vertical-alignment: center;
     }
 
     @children
 }
 
+/// Model names to try, as quiet links.
 component Suggestions inherits HorizontalLayout {
     in property <[string]> items;
     in property <string> current;
     callback picked(string);
-    spacing: 8px;
+    spacing: 16px;
     Text {
-        text: "Try:";
+        width: 110px;
+        text: "Try";
         font-size: 12.5px;
         color: Theme.faint;
-        vertical-alignment: center;
-        horizontal-stretch: 0;
+        vertical-alignment: top;
     }
 
-    FlexboxLayout {
-        flex-wrap: wrap;
-        spacing-horizontal: 6px;
-        spacing-vertical: 6px;
-        for s in root.items: Pill {
+    // One per line: model ids are long, and wrapping them left ragged rows.
+    VerticalLayout {
+        spacing: 3px;
+        alignment: start;
+        for s in root.items: Link {
             text: s;
-            selected: s == root.current;
+            font-size: 12.5px;
+            color: s == root.current ? Theme.text : (self.hovered ? Theme.accent-deep : Theme.accent);
             clicked => {
                 root.picked(s);
             }
@@ -174,117 +229,101 @@ component Suggestions inherits HorizontalLayout {
 }
 
 component LocalModels inherits VerticalLayout {
-    spacing: 12px;
+    spacing: 0px;
+    property <bool> other-open: AppState.custom-models.length > 0;
     Card {
+        title: "Whisper model";
+        subtitle: AppState.accelerator != "" ? "Runs on your graphics card (" + AppState.accelerator + "), so bigger, more accurate models stay quick." : "Bigger is more accurate, and slower. On an 8 GB computer, Base or Large v3 Turbo are the sweet spots.";
+        gap: 0px;
+
+        for m in AppState.catalog: HorizontalLayout {
+            spacing: 14px;
+            padding-top: 8px;
+            padding-bottom: 8px;
+            VerticalLayout {
+                spacing: 1px;
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Text {
+                        text: m.name;
+                        font-weight: 500;
+                        color: Theme.text;
+                    }
+
+                    if m.english: Text {
+                        text: "English only";
+                        font-size: 12px;
+                        color: Theme.faint;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Text {
+                    text: m.info;
+                    font-size: 12.5px;
+                    color: Theme.muted;
+                    // Two fixed lines (size, then a short note): wrapped text is
+                    // measured a line short, which pushed the page's end off-screen.
+                    overflow: elide;
+                }
+            }
+
+            ModelActions {
+                m: m;
+                horizontal-stretch: 0;
+            }
+        }
+
         HorizontalLayout {
-            spacing: 10px;
-            Text {
-                text: "Whisper models";
-                font-size: 16px;
-                font-weight: 500;
-                color: Theme.text;
-                vertical-alignment: center;
-            }
-
-            Text {
-                text: "from huggingface.co/ggerganov/whisper.cpp";
-                font-size: 12px;
-                color: Theme.faint;
-                vertical-alignment: center;
-            }
-
-            Rectangle { }
-
-            Btn {
-                text: "Open folder";
+            alignment: start;
+            padding-top: 8px;
+            padding-bottom: 12px;
+            spacing: 8px;
+            Link {
+                text: "Open the models folder";
                 clicked => {
                     AppState.open-models-folder();
                 }
             }
-        }
 
-        Muted {
-            text: "Bigger = more accurate but slower. On an 8 GB Mac, Base or Large v3 Turbo (compressed) are the sweet spots.";
-        }
-
-        for m in AppState.catalog: Rectangle {
-            background: Theme.card;
-            border-color: m.in-use ? Theme.ink : Theme.border;
-            border-width: 1px;
-            border-radius: 12px;
-            HorizontalLayout {
-                padding-left: 14px;
-                padding-right: 14px;
-                padding-top: 10px;
-                padding-bottom: 10px;
-                spacing: 10px;
-                VerticalLayout {
-                    spacing: 2px;
-                    horizontal-stretch: 1;
-                    HorizontalLayout {
-                        spacing: 8px;
-                        Text {
-                            text: m.name;
-                            font-weight: 500;
-                            color: Theme.text;
-                            vertical-alignment: center;
-                        }
-
-                        if m.english: Chip {
-                            text: "English";
-                            tint: Theme.accent-2;
-                        }
-                        if m.in-use && m.downloaded: Chip {
-                            text: "In use";
-                            tint: Theme.green;
-                        }
-                        Rectangle { }
-                    }
-
-                    Text {
-                        text: m.info;
-                        font-size: 12.5px;
-                        color: Theme.muted;
-                        wrap: word-wrap;
-                    }
-                }
-
-                ModelActions {
-                    m: m;
-                    horizontal-stretch: 0;
+            if !root.other-open: Text {
+                text: "·";
+                color: Theme.faint;
+            }
+            if !root.other-open: Link {
+                text: "Use another Whisper model";
+                clicked => {
+                    root.other-open = true;
                 }
             }
         }
     }
 
-    Card {
-        Text {
-            text: "Any GGML Whisper model from Hugging Face";
-            font-size: 16px;
-            font-weight: 500;
-            color: Theme.text;
-        }
+    if root.other-open: Card {
+        title: "Other Whisper models";
+        subtitle: "Fine-tunes, distilled models, other languages: any GGML model on Hugging Face.";
+        gap: 6px;
 
-        Muted {
-            text: "Fine-tunes, distilled models, other languages… Enter the repo and file name, or paste a direct download link.";
-        }
-
-        HorizontalLayout {
-            spacing: 8px;
+        Field {
+            label: "Repository";
             LineEdit {
-                placeholder-text: "owner/repo  or  https://…/model.bin";
+                placeholder-text: "owner/repo, or a direct link to the .bin";
                 text <=> AppState.custom-repo;
             }
+        }
 
+        Field {
+            label: "File";
             LineEdit {
-                width: 220px;
                 placeholder-text: "ggml-model.bin";
                 text <=> AppState.custom-file;
             }
 
             Btn {
                 text: "Download";
-                kind: 1;
+                kind: 2;
                 clicked => {
                     AppState.download-custom();
                 }
@@ -292,9 +331,10 @@ component LocalModels inherits VerticalLayout {
         }
 
         Text {
-            text: "Example: distil-whisper/distil-large-v3-ggml  +  ggml-distil-large-v3.bin";
+            text: "For example distil-whisper/distil-large-v3-ggml and ggml-distil-large-v3.bin";
             font-size: 12px;
             color: Theme.faint;
+            wrap: word-wrap;
         }
 
         if AppState.custom-error != "": Text {
@@ -304,26 +344,23 @@ component LocalModels inherits VerticalLayout {
         }
 
         for m in AppState.custom-models: HorizontalLayout {
-            spacing: 10px;
-            Text {
-                text: m.name;
-                font-family: "monospace";
-                color: Theme.text;
-                vertical-alignment: center;
-            }
+            spacing: 14px;
+            padding-top: 6px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Text {
+                    text: m.name;
+                    font-weight: 500;
+                    color: Theme.text;
+                    overflow: elide;
+                }
 
-            Text {
-                text: m.info;
-                font-size: 12px;
-                color: Theme.muted;
-                vertical-alignment: center;
+                Text {
+                    text: m.info;
+                    font-size: 12.5px;
+                    color: Theme.muted;
+                }
             }
-
-            if m.in-use && m.downloaded: Chip {
-                text: "In use";
-                tint: Theme.green;
-            }
-            Rectangle { }
 
             ModelActions {
                 m: m;
@@ -335,15 +372,12 @@ component LocalModels inherits VerticalLayout {
 
 component CloudStt inherits Card {
     property <bool> custom: Prefs.stt-provider == 5 || Prefs.stt-provider == 6;
-    Text {
-        text: (AppState.stt-choices.length > Prefs.stt-provider ? AppState.stt-choices[Prefs.stt-provider].title : "") + " settings";
-        font-size: 16px;
-        font-weight: 500;
-        color: Theme.text;
-    }
+    title: AppState.stt-choices.length > Prefs.stt-provider ? AppState.stt-choices[Prefs.stt-provider].title : "Service";
+    subtitle: "Settings for the service that hears you.";
+    gap: 4px;
 
     if root.custom: Field {
-        label: "Server URL";
+        label: "Server address";
         LineEdit {
             placeholder-text: "http://localhost:8000/v1";
             text <=> Prefs.stt-base-url;
@@ -351,11 +385,6 @@ component CloudStt inherits Card {
                 Prefs.changed();
             }
         }
-    }
-    if root.custom: Muted {
-        text: Prefs.stt-provider == 6
-            ? "Runs Fermion Research's Phonon on this computer (English, ~160 MB). One-time setup: pip install fermion-research torch safetensors soundfile scipy zstandard. Then keep this running: fermion serve phonon-2 (use the model name below)."
-            : "Any server with an OpenAI-style /audio/transcriptions endpoint (faster-whisper-server, LocalAI, vLLM, …).";
     }
 
     Field {
@@ -377,8 +406,13 @@ component CloudStt inherits Card {
         }
     }
 
+    if root.custom: Muted {
+        font-size: 12.5px;
+        text: Prefs.stt-provider == 6 ? "Phonon runs on this computer through Fermion (English, about 160 MB). Set it up once with: pip install fermion-research torch safetensors soundfile scipy zstandard. Then keep “fermion serve phonon-2” running." : "Any server with an OpenAI-style /audio/transcriptions endpoint, like faster-whisper-server, LocalAI or vLLM.";
+    }
     if Prefs.stt-provider == 3: Muted {
-        text: "Pick a model that accepts audio input. Utter sends your clip and asks for a verbatim transcript.";
+        font-size: 12.5px;
+        text: "Pick a model that accepts audio. Utter sends your clip and asks for a word-for-word transcript.";
     }
 
     KeyStatus {
@@ -388,17 +422,21 @@ component CloudStt inherits Card {
 }
 
 component LlmSetup inherits Card {
-    FlexboxLayout {
-        flex-wrap: wrap;
-        spacing-horizontal: 8px;
-        spacing-vertical: 8px;
-        for name[i] in AppState.llm-names: Pill {
-            text: name;
-            selected: Prefs.llm-provider == i;
-            clicked => {
-                AppState.pick-llm(i);
+    title: "Writing";
+    subtitle: "Tidies dictation and writes meeting notes.";
+    gap: 4px;
+
+    Field {
+        label: "Service";
+        ComboBox {
+            model: AppState.llm-names;
+            current-index <=> Prefs.llm-provider;
+            selected => {
+                AppState.pick-llm(self.current-index);
             }
         }
+
+        Rectangle { }
     }
 
     Field {
@@ -421,8 +459,9 @@ component LlmSetup inherits Card {
     }
 
     Field {
-        label: "API base URL";
+        label: "Server URL";
         LineEdit {
+            font-size: 13.5px;
             text <=> Prefs.llm-base-url;
             edited => {
                 Prefs.changed();
@@ -431,32 +470,34 @@ component LlmSetup inherits Card {
     }
 
     if AppState.llm-note != "": Muted {
+        font-size: 12.5px;
         text: AppState.llm-note;
     }
 
     KeyStatus {
         has-key: AppState.llm-key-ok;
         needs-key: AppState.llm-needs-key;
+        sample: AppState.demo;
     }
 }
 
 export component ModelsPage inherits ScrollView {
+    in-out property <bool> more-stt;
+    property <bool> all-stt: root.more-stt || Prefs.stt-provider >= 3 || AppState.stt-choices.length <= 3;
+
     Column {
-        gap: 14px;
+        gap: 0px;
 
         PageHeader {
             title: "Speech & AI";
             subtitle: "What hears you, and what tidies your words. Everything stays on this computer unless you pick a cloud service.";
         }
 
-        SectionLabel {
-            text: "Hearing · turns your voice into text";
-        }
-
-        VerticalLayout {
-            spacing: 0px;
-            padding-bottom: 8px;
-            for c[i] in AppState.stt-choices: ChoiceRow {
+        Card {
+            title: "Hearing";
+            subtitle: "Turns your voice into text.";
+            gap: 0px;
+            for c[i] in (root.all-stt ? AppState.stt-choices : [AppState.stt-choices[0], AppState.stt-choices[1], AppState.stt-choices[2]]): ChoiceRow {
                 title: c.title;
                 body: c.body;
                 is-private: c.is-private;
@@ -465,29 +506,48 @@ export component ModelsPage inherits ScrollView {
                     AppState.pick-stt(i);
                 }
             }
+
+            if !root.all-stt || (root.more-stt && Prefs.stt-provider < 3): HorizontalLayout {
+                padding-top: 2px;
+                padding-bottom: 14px;
+                padding-left: 26px;
+                spacing: 6px;
+                alignment: start;
+                Link {
+                    text: root.all-stt ? "Show fewer" : "More services";
+                    font-size: 13px;
+                    clicked => {
+                        root.more-stt = !root.more-stt;
+                    }
+                }
+
+                if !root.all-stt: Muted {
+                    text: "OpenRouter, Hugging Face, your own server, Phonon";
+                    font-size: 13px;
+                }
+            }
         }
 
         if Prefs.stt-provider == 0 && !AppState.local-available: Card {
+            title: "Whisper model";
             Text {
                 text: "On-device Whisper isn't part of this build.";
                 color: Theme.amber;
+                wrap: word-wrap;
             }
 
             Muted {
-                text: "Rebuild with `cargo run --features metal` (Mac) or `cargo run` (needs cmake), or pick a cloud engine above.";
+                text: "Pick a cloud service above, or rebuild with on-device support.";
             }
         }
         if Prefs.stt-provider == 0 && AppState.local-available: LocalModels { }
         if Prefs.stt-provider != 0: CloudStt { }
 
-        Rectangle {
-            height: 12px;
-        }
-
-        SectionLabel {
-            text: "Writing · tidies dictation and writes meeting notes";
-        }
-
         LlmSetup { }
+
+        // Slack for wrapped text that measures shorter than it draws.
+        Rectangle {
+            height: 120px;
+        }
     }
 }

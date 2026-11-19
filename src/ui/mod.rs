@@ -110,6 +110,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     }
     slint::run_event_loop_until_quit()?;
     let _ = ctl.overlay.hide();
+    crate::phonon::stop();
     Ok(())
 }
 
@@ -138,6 +139,13 @@ struct UiState {
     last_page: Option<Page>,
     /// The chat last shown (meeting id + message texts).
     chat_key: Vec<SharedString>,
+    /// The same for the chat across all meetings.
+    all_chat_key: Vec<SharedString>,
+    /// Dictations ticked in History, for copying or deleting together.
+    history_selected: std::collections::HashSet<i64>,
+    /// To-dos ticked off on the start page; they stay listed (struck out, so
+    /// a wrong tick can be undone) until you open a meeting.
+    todos_done: std::collections::HashSet<(String, i32)>,
     lists: Lists,
 }
 
@@ -150,6 +158,9 @@ struct Lists {
     history: Cached<DictationRow>,
     history_chips: Cached<SharedString>,
     meetings: Cached<MeetingRow>,
+    events: Cached<EventRow>,
+    todos: Cached<TodoRow>,
+    folders: Cached<SharedString>,
     live_segments: Cached<SegmentRow>,
     notes: Cached<MdLine>,
     my_notes: Cached<MdLine>,
@@ -351,6 +362,7 @@ impl Ctl {
             HotkeyMode::Toggle => 1,
         });
         p.set_voice_commands(s.voice_commands);
+        p.set_live_typing(s.live_typing);
         p.set_app_aware(s.app_aware);
         p.set_auto_stop(s.auto_stop_silence_secs > 0.0);
         p.set_auto_stop_secs(if s.auto_stop_silence_secs > 0.0 {
@@ -430,6 +442,7 @@ impl Ctl {
         p.set_meeting_auto_notes(s.meeting_auto_notes);
         p.set_meeting_system_audio(s.meeting_system_audio);
         p.set_detect_meetings(s.detect_meetings);
+        p.set_calendar_url(s.calendar_url.as_str().into());
         p.set_meeting_template(template_index(&s.meeting_template));
         p.set_custom_template(s.custom_template.as_str().into());
         p.set_chunk_secs(s.meeting_chunk_secs as f32);
@@ -451,6 +464,7 @@ impl Ctl {
             HotkeyMode::Hold
         };
         s.voice_commands = p.get_voice_commands();
+        s.live_typing = p.get_live_typing();
         s.app_aware = p.get_app_aware();
         s.auto_stop_silence_secs = if p.get_auto_stop() {
             p.get_auto_stop_secs().clamp(1.0, 8.0)
@@ -500,6 +514,7 @@ impl Ctl {
         s.meeting_auto_notes = p.get_meeting_auto_notes();
         s.meeting_system_audio = p.get_meeting_system_audio();
         s.detect_meetings = p.get_detect_meetings();
+        s.calendar_url = p.get_calendar_url().trim().to_string();
         s.meeting_template = template_id(p.get_meeting_template());
         s.custom_template = p.get_custom_template().to_string();
         s.meeting_chunk_secs = p.get_chunk_secs().round().clamp(10.0, 60.0) as u32;
@@ -544,11 +559,17 @@ impl Ctl {
                 format!("Couldn't change launch at login: {e}"),
             );
         }
-        let warm_up = after.stt_provider == SttProvider::Local
-            && (after.stt_model != before.stt_model || before.stt_provider != SttProvider::Local);
+        let engine_changed =
+            after.stt_provider != before.stt_provider || after.stt_model != before.stt_model;
+        let warm_up = engine_changed
+            && matches!(after.stt_provider, SttProvider::Local | SttProvider::Phonon);
+        if engine_changed && before.stt_provider == SttProvider::Phonon {
+            // A different Phonon model, or a different engine: stop the old server.
+            crate::phonon::stop();
+        }
         *self.engine.settings.lock() = after.clone();
         if let Err(e) = after.save() {
-            crate::output::warn(format!("{e}"));
+            crate::output::warn(e.to_string());
         }
         if warm_up {
             self.send(Cmd::WarmUp);
@@ -582,7 +603,11 @@ impl Ctl {
                 .iter()
                 .map(|p| ChoiceRow {
                     title: p.label().into(),
-                    body: p.blurb().into(),
+                    body: if *p == SttProvider::Local && cfg!(any(feature = "vulkan", feature = "cuda", feature = "metal")) {
+                        "Private and free. Runs on your computer (on its graphics card if it has one), works offline, and is very fast on a graphics card.".into()
+                    } else {
+                        p.blurb().into()
+                    },
                     is_private: *p == SttProvider::Local,
                 })
                 .collect(),
@@ -591,6 +616,11 @@ impl Ctl {
         state.set_data_dir(crate::config::data_dir().display().to_string().into());
         state.set_version(env!("CARGO_PKG_VERSION").into());
         state.set_local_available(transcribe::local_available());
+        // Find the graphics card now, off the UI thread.
+        #[cfg(feature = "local-whisper")]
+        std::thread::spawn(|| {
+            crate::transcribe::local::accelerator();
+        });
 
         {
             let c = self.clone();
@@ -603,6 +633,9 @@ impl Ctl {
         state.on_open_url(|url| {
             let _ = open::that(url.as_str());
         });
+        state.set_can_pick_files(cfg!(windows));
+        state.set_demo(crate::demo::on());
+        state.on_pick_calendar_file(|| crate::calendar::pick_file().unwrap_or_default().into());
 
         dictate::wire(self);
         meetings::wire(self);
@@ -649,7 +682,16 @@ impl Ctl {
         {
             let c = self.clone();
             tray.on_toggle_meeting(move || {
-                c.send(Cmd::ToggleMeeting);
+                if c.engine.shared.lock().live.is_some() {
+                    // Stop the same way the Stop button does, so the notes typed
+                    // during the meeting are kept.
+                    let state = c.state();
+                    let notes = state.get_live_notes().to_string();
+                    state.set_live_notes(SharedString::new());
+                    c.send(Cmd::StopMeeting(notes));
+                } else {
+                    c.send(Cmd::ToggleMeeting);
+                }
                 c.go(Page::Meetings);
                 c.show_window();
             });
@@ -689,7 +731,7 @@ impl Ctl {
         let (phase, level, live, command_mode, rec_secs, toasts) = {
             let mut s = self.engine.shared.lock();
             s.toasts.retain(|t| {
-                let life = if t.kind == ToastKind::Error { 8.0 } else { 4.0 };
+                let life = if t.kind == ToastKind::Error { 8.0 } else { 2.5 };
                 t.at.elapsed().as_secs_f32() < life
             });
             (
@@ -735,7 +777,20 @@ impl Ctl {
             .toasts
             .set(toasts, |m| state.set_toasts(m));
 
+        // The animation clock moves only while something is animating.
+        if phase != Phase::Idle || live {
+            static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+            let t = START
+                .get_or_init(std::time::Instant::now)
+                .elapsed()
+                .as_secs_f32();
+            self.app.global::<Clock>().set_t(t);
+            self.overlay.global::<Clock>().set_t(t);
+        }
+
         self.update_overlay(&settings, phase, command_mode, level);
+
+        meetings::refresh_playback(self);
 
         // The live meeting card has a clock and level meters.
         if live {
@@ -759,7 +814,21 @@ impl Ctl {
         } else {
             hotkey::pretty(&settings.command_hotkey).into()
         });
-        state.set_stt_label(settings.stt_label().into());
+        state.set_dictate_caps(model(strings(hotkey::caps(&settings.hotkey))));
+        state.set_command_caps(model(strings(hotkey::caps(&settings.command_hotkey))));
+        state.set_paste_caps(model(strings(hotkey::caps(&settings.paste_last_hotkey))));
+        // Two lines in the sidebar: the engine, then the model.
+        let mut label = settings.stt_label().replacen(" · ", "\n", 1);
+        if crate::demo::on() {
+            label.push_str("\nDemo data (sample AI)");
+        }
+        state.set_stt_label(label.into());
+        #[cfg(feature = "local-whisper")]
+        state.set_accelerator(
+            crate::transcribe::local::accelerator_if_known()
+                .unwrap_or_default()
+                .into(),
+        );
         state.set_llm_ready(settings.llm_ready());
 
         match page {

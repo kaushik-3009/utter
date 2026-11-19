@@ -147,7 +147,12 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
             model_row(
                 m.file,
                 m.name.to_string(),
-                format!("{} MB download · {} RAM · {}", m.size_mb, m.ram, m.note),
+                format!(
+                    "{} download · {} RAM\n{}",
+                    size_label(m.size_mb),
+                    m.ram,
+                    m.note
+                ),
                 m.english_only,
                 settings,
                 models::is_downloaded(m.file),
@@ -249,4 +254,13 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
         .set(strings(llm_suggestions.iter().copied()), |m| {
             state.set_llm_suggestions(m)
         });
+}
+
+/// "142 MB", or "1.6 GB" once it's past a thousand.
+fn size_label(mb: u32) -> String {
+    if mb >= 1000 {
+        format!("{:.1} GB", f64::from(mb) / 1000.0)
+    } else {
+        format!("{mb} MB")
+    }
 }

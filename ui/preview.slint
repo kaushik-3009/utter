@@ -20,6 +20,11 @@ export global Demo {
         AppState.status-kind = 3;
         AppState.dictate-keys = "Ctrl + Shift + Space";
         AppState.command-keys = "Ctrl + Alt + Space";
+        AppState.dictate-caps = ["Ctrl", "Shift", "Space"];
+        AppState.command-caps = ["Ctrl", "Alt", "Space"];
+        AppState.paste-caps = ["Ctrl", "Alt", "V"];
+        AppState.today = "Monday, 17 November";
+        AppState.stats-line = "You've said 1,240 words today, about 25 minutes of typing saved.";
         AppState.stt-label = "On-device Whisper · base.en";
         AppState.style-names = ["Verbatim", "Clean", "Formal", "Email", "AI prompt", "Commit msg", "Bullets"];
         AppState.style-hint = "Removes filler words and fixes punctuation. Keeps your voice.";
@@ -37,21 +42,23 @@ export global Demo {
         ];
         AppState.streak = "6-day streak";
         AppState.has-last = true;
-        AppState.last-title = "Last dictation";
-        AppState.last-meta = "2026-11-17 09:42 · 6.2s · Clean · in Slack";
+        AppState.last-title = "Latest";
+        AppState.last-meta = "9:42 in Slack · Clean";
         AppState.last-text = "Sounds good, let's ship the onboarding changes on Thursday and do a quick review with Priya before that.";
         AppState.last-raw = "uh sounds good lets ship the onboarding changes on thursday and do a quick review with priya before that";
         AppState.history-total = 3;
+        AppState.history-summary = "312 dictations, 41,880 words and about 9 hours of typing saved. Kept on this computer only.";
         AppState.history-chips = ["3 dictations", "64 words", "~2 min saved vs typing"];
         AppState.history = [
-            { id: "1", at: "2026-11-17 09:42", text: "Sounds good, let's ship the onboarding changes on Thursday.", raw: "", command: "", has-raw: false, style: "Clean", meta: "6.2s · base.en · Slack" },
-            { id: "2", at: "2026-11-17 09:31", text: "Hi Sam, thanks for the notes. I'll send the revised plan tomorrow morning.", raw: "", command: "", has-raw: false, style: "Email", meta: "8.0s · base.en · Outlook" },
-            { id: "3", at: "2026-11-16 18:05", text: "Refactor the settings sync so Prefs changes are saved once per edit.", raw: "", command: "make this a commit message", has-raw: false, style: "Clean", meta: "4.1s · base.en · Terminal" },
+            { id: "1", day: "Today", time: "9:42", at: "2026-11-17 09:42", text: "Sounds good, let's ship the onboarding changes on Thursday.", raw: "", command: "", has-raw: false, style: "Clean", meta: "Slack · Clean" },
+            { id: "2", day: "Today", time: "9:31", at: "2026-11-17 09:31", text: "Hi Sam, thanks for the notes. I'll send the revised plan tomorrow morning.", raw: "", command: "", has-raw: false, style: "Email", meta: "Outlook · Email" },
+            { id: "3", day: "Yesterday", time: "18:05", at: "2026-11-16 18:05", text: "Refactor the settings sync so Prefs changes are saved once per edit.", raw: "", command: "make this a commit message", has-raw: false, style: "Clean", meta: "Terminal · Edited by voice" },
         ];
-        AppState.meeting-total = 2;
+        AppState.meeting-total = 3;
         AppState.meetings = [
-            { id: "a", title: "Pricing sync with Acme", sub: "Mon 17 Nov, 09:00 · 32 min", has-notes: true },
-            { id: "b", title: "Design review", sub: "Fri 14 Nov, 15:30 · 48 min", has-notes: false },
+            { id: "a", title: "Pricing sync with Acme", sub: "9:00 · 32 min", group: "Today", has-notes: true },
+            { id: "b", title: "Design review", sub: "Friday · 48 min", group: "Earlier this week", has-notes: false },
+            { id: "c", title: "One-to-one with Sam", sub: "Thursday · 25 min", group: "Earlier this week", has-notes: true },
         ];
         AppState.selected-meeting = "a";
         AppState.has-detail = true;
@@ -89,7 +96,7 @@ export global Demo {
         AppState.llm-note = "One key for hundreds of models.";
         AppState.llm-needs-key = true;
         AppState.shortcuts = [
-            { label: "Dictate", text: "Ctrl+Shift+Space", hint: "", pretty: "Ctrl + Shift + Space", message: "Talk, and the text appears where you're typing.", message-kind: 0 },
+            { label: "Dictate", text: "RightAlt", hint: "", pretty: "Right Alt", message: "Talk, and the text appears where you're typing.", message-kind: 0 },
             { label: "Voice command", text: "Ctrl+Alt+Space", hint: "", pretty: "Ctrl + Alt + Space", message: "Edit selected text by voice.", message-kind: 0 },
             { label: "Paste last", text: "Ctrl+Alt+V", hint: "", pretty: "Ctrl + Alt + V", message: "Paste your last dictation again.", message-kind: 0 },
         ];
@@ -155,5 +162,24 @@ export component PreviewSettings inherits AppWindow {
     init => {
         Demo.fill();
         AppState.page = Page.settings;
+    }
+}
+
+export component PreviewLive inherits AppWindow {
+    init => {
+        Demo.fill();
+        AppState.live = true;
+        AppState.live-title = "Weekly planning";
+        AppState.live-clock = "12:48";
+        AppState.live-has-system = true;
+        AppState.live-level = 0.4;
+        AppState.live-system-level = 0.6;
+        AppState.live-notes = "billing: 2 days behind\ndashboards → next sprint\nneed design sign-off on empty states (Wed)";
+        AppState.live-segments = [
+            { time: "00:12", speaker: "Them", me: false, text: "Last week was mostly the billing migration. We're about two days behind." },
+            { time: "00:31", speaker: "Me", me: true, text: "Okay. Can we push the dashboard work to next sprint and keep billing on track?" },
+            { time: "00:44", speaker: "Them", me: false, text: "Yes, if design signs off on the empty states by Wednesday." },
+        ];
+        AppState.page = Page.meetings;
     }
 }

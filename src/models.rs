@@ -202,9 +202,25 @@ pub fn download(
         let _ = std::fs::remove_file(&part_path);
         return Err("Download ended early. Please try again.".into());
     }
+    let mut head = [0u8; 4];
+    let read_head = std::fs::File::open(&part_path).and_then(|mut f| f.read_exact(&mut head));
+    if read_head.is_err() || !is_whisper_model(&head) {
+        let _ = std::fs::remove_file(&part_path);
+        return Err(
+            "That file isn't a whisper.cpp model. Use a GGML file: its name usually starts with \"ggml-\" and ends in .bin, often in a repo whose name ends in \"-ggml\"."
+                .into(),
+        );
+    }
     std::fs::rename(&part_path, &final_path).map_err(|e| e.to_string())?;
     on_progress(1.0, done);
     Ok(())
+}
+
+/// Whether a file starts like a whisper.cpp (GGML) model. Catches web pages,
+/// PyTorch and GGUF files downloaded by mistake.
+fn is_whisper_model(head: &[u8]) -> bool {
+    // The magic number 0x67676d6c ("ggml"), stored little-endian.
+    head.starts_with(b"lmgg")
 }
 
 pub fn human_size(bytes: u64) -> String {
@@ -242,6 +258,14 @@ mod tests {
         )
         .unwrap();
         assert_eq!(name, "m.bin");
+    }
+
+    #[test]
+    fn spots_whisper_files() {
+        assert!(is_whisper_model(b"lmgg "));
+        assert!(!is_whisper_model(b"<!DOCTYPE html>"));
+        assert!(!is_whisper_model(b"GGUF"));
+        assert!(!is_whisper_model(b"lm"));
     }
 
     #[test]

@@ -29,6 +29,9 @@ pub fn chat_messages(
     system: &str,
     messages: &[ChatMsg],
 ) -> Result<String, String> {
+    if crate::demo::on() {
+        return crate::demo::reply(system, messages);
+    }
     let service = settings.llm_provider.label();
     let key = settings.llm_key().trim().to_string();
     if key.is_empty()
@@ -38,7 +41,7 @@ pub fn chat_messages(
         )
     {
         return Err(format!(
-            "AI writing needs a {service} API key. Add one in Settings → Keys."
+            "AI writing needs a {service} API key. Add one in Settings → API keys."
         ));
     }
 
@@ -251,7 +254,7 @@ pub fn ask_meeting(
     history: &[ChatMsg],
 ) -> Result<String, String> {
     let mut system = format!(
-        "You answer questions about a meeting using only its transcript and notes below. {SPEAKERS_NOTE} If the answer isn't in the material, say so briefly. Be concise and use Markdown bullets where helpful. When asked to draft something (an email, a message, a summary), write it ready to send.{}\n\n# Meeting: {title}\n",
+        "You answer questions about a meeting using only its transcript and notes below. {SPEAKERS_NOTE} If the answer isn't in the material, say so briefly. After each point that comes from the transcript, cite when it was said in square brackets, exactly as the transcript shows the time, like [12:34] (but not inside drafts meant to be sent). Be concise and use Markdown bullets where helpful. When asked to draft something (an email, a message, a summary), write it ready to send.{}\n\n# Meeting: {title}\n",
         vocabulary_hint(settings)
     );
     if !my_notes.trim().is_empty() {
@@ -261,6 +264,17 @@ pub fn ask_meeting(
         system.push_str(&format!("\n## AI notes\n{}\n", notes.trim()));
     }
     system.push_str(&format!("\n## Transcript\n{transcript}\n"));
+    chat_messages(settings, &system, history)
+}
+
+/// Answers a question across all your meetings, from the material
+/// `storage::context_for_question` picked.
+pub fn ask_all(settings: &Settings, material: &str, history: &[ChatMsg]) -> Result<String, String> {
+    let today = chrono::Local::now().format("%A %-d %B %Y");
+    let system = format!(
+        "You answer questions about the user's meetings using only the meetings below (each has its title and date). Today is {today}. {SPEAKERS_NOTE} Say which meeting each point comes from (its title and day). If the answer isn't in them, say so briefly. Be concise and use Markdown bullets where helpful. When asked to draft something, write it ready to send.{}\n{material}",
+        vocabulary_hint(settings)
+    );
     chat_messages(settings, &system, history)
 }
 

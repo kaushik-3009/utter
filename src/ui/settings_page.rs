@@ -125,6 +125,13 @@ pub(super) fn wire(ctl: &Rc<Ctl>) {
     }
     {
         let c = ctl.clone();
+        state.on_show_all_rules(move || {
+            let s = c.settings();
+            refresh(&c, &s);
+        });
+    }
+    {
+        let c = ctl.clone();
         state.on_reset_rules(move || {
             c.update_settings(|s| s.app_rules = config::default_app_rules())
         });
@@ -214,7 +221,18 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
                         None => (0, what.to_string()),
                     },
                 };
+                let suggest = if kind == 2 {
+                    hotkeys
+                        .suggestions
+                        .get(&action)
+                        .cloned()
+                        .unwrap_or_default()
+                } else {
+                    String::new()
+                };
                 ShortcutRow {
+                    suggest_pretty: hotkey::pretty(&suggest).into(),
+                    suggest: suggest.into(),
                     label: action.label().into(),
                     text: current.as_str().into(),
                     hint: default.into(),
@@ -226,11 +244,15 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
             .collect()
     };
 
+    let shown = if state.get_all_rules() { usize::MAX } else { 5 };
+    state.set_rules_total(settings.app_rules.len() as i32);
     let rules: Vec<RuleRow> = settings
         .app_rules
         .iter()
+        .take(shown)
         .map(|r| RuleRow {
             app: r.app.as_str().into(),
+            label: super::dictate::title_case(&r.app).into(),
             style: super::index_of(&WritingStyle::ALL, &r.style),
         })
         .collect();

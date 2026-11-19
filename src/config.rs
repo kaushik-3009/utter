@@ -13,14 +13,29 @@ use std::path::PathBuf;
 
 /// `~/Library/Application Support/Utter` on macOS, `%APPDATA%\Utter` on Windows.
 pub fn data_dir() -> PathBuf {
+    // For testing: UTTER_DATA_DIR=folder keeps settings and history there.
+    if let Ok(d) = std::env::var("UTTER_DATA_DIR")
+        && !d.trim().is_empty()
+    {
+        let dir = PathBuf::from(d);
+        let _ = std::fs::create_dir_all(&dir);
+        return dir;
+    }
     let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
-    let dir = base.join("Utter");
+    // Demo mode keeps its sample data apart from yours.
+    let dir = base.join(if crate::demo::on() {
+        "Utter-demo"
+    } else {
+        "Utter"
+    });
     let _ = std::fs::create_dir_all(&dir);
     dir
 }
 
 pub fn models_dir() -> PathBuf {
-    let dir = data_dir().join("models");
+    // Shared with demo mode: models are big and the same either way.
+    let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let dir = base.join("Utter").join("models");
     let _ = std::fs::create_dir_all(&dir);
     dir
 }
@@ -336,6 +351,8 @@ pub struct Settings {
     pub meeting_system_audio: bool,
     /// Notice when a call starts (Zoom, Teams, browser calls…) and offer to take notes.
     pub detect_meetings: bool,
+    /// Your calendar's private iCal link (see calendar.rs). Empty = none.
+    pub calendar_url: String,
 
     // Smart dictation
     /// Second shortcut: edit selected text (or ask AI) by voice.
@@ -348,6 +365,8 @@ pub struct Settings {
     pub snippets: Vec<Snippet>,
     /// "new line", "new paragraph", "scratch that".
     pub voice_commands: bool,
+    /// Type each phrase as soon as you pause, instead of everything at the end.
+    pub live_typing: bool,
     /// In press-to-start mode, stop after this many seconds of silence (0 = never).
     pub auto_stop_silence_secs: f32,
     /// Safety net: stop a dictation after this many seconds.
@@ -377,7 +396,8 @@ impl Default for Settings {
             llm_provider: LlmProvider::OpenRouter,
             llm_model: LlmProvider::OpenRouter.default_model().into(),
             llm_base_url: LlmProvider::OpenRouter.default_base_url().into(),
-            polish: false,
+            // On: without an AI service, Clean still runs on this computer.
+            polish: true,
             style: WritingStyle::Clean,
             vocabulary: String::new(),
             output: OutputMode::Paste,
@@ -391,12 +411,14 @@ impl Default for Settings {
             custom_template: String::new(),
             meeting_system_audio: true,
             detect_meetings: true,
+            calendar_url: String::new(),
             command_hotkey: default_command_hotkey().to_string(),
             paste_last_hotkey: default_paste_last_hotkey().to_string(),
             app_aware: true,
             app_rules: default_app_rules(),
             snippets: Vec::new(),
             voice_commands: true,
+            live_typing: true,
             auto_stop_silence_secs: 0.0,
             max_dictation_secs: 600,
             warm_up: true,
@@ -408,12 +430,13 @@ impl Default for Settings {
     }
 }
 
-/// Alt/Option+Space on macOS. On Windows Alt+Space opens the window menu, so use Ctrl+Shift+Space.
+/// Alt/Option+Space on macOS. On Windows, hold Right Alt on its own: one
+/// finger, and nothing else uses it on its own.
 pub fn default_hotkey() -> &'static str {
     if cfg!(target_os = "macos") {
         "Alt+Space"
     } else {
-        "Ctrl+Shift+Space"
+        "RightAlt"
     }
 }
 
@@ -421,7 +444,8 @@ pub fn default_command_hotkey() -> &'static str {
     if cfg!(target_os = "macos") {
         "Alt+Shift+Space"
     } else {
-        "Ctrl+Alt+Space"
+        // Not Ctrl+Alt: that is AltGr on many keyboards, and often taken.
+        "Ctrl+Shift+Space"
     }
 }
 
@@ -514,7 +538,8 @@ impl Settings {
 
     /// Is the AI-writing provider set up well enough to try?
     pub fn llm_ready(&self) -> bool {
-        matches!(self.llm_provider, LlmProvider::Ollama | LlmProvider::Custom)
+        crate::demo::on()
+            || matches!(self.llm_provider, LlmProvider::Ollama | LlmProvider::Custom)
             || !self.llm_key().trim().is_empty()
     }
 
@@ -524,7 +549,15 @@ impl Settings {
             .stt_model
             .trim_start_matches("ggml-")
             .trim_end_matches(".bin");
-        format!("{} · {}", self.stt_provider.label(), model)
+        #[allow(unused_mut)]
+        let mut label = format!("{} · {}", self.stt_provider.label(), model);
+        #[cfg(feature = "local-whisper")]
+        if self.stt_provider == SttProvider::Local
+            && crate::transcribe::local::accelerator_if_known().is_some()
+        {
+            label.push_str(" · GPU");
+        }
+        label
     }
 }
 
@@ -558,7 +591,10 @@ mod tests {
 
     #[test]
     fn polish_off_means_verbatim() {
-        let s = Settings::default();
+        let s = Settings {
+            polish: false,
+            ..Settings::default()
+        };
         assert_eq!(s.style_for_app(Some("Mail")), WritingStyle::Verbatim);
     }
 

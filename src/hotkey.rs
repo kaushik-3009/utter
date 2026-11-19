@@ -40,6 +40,10 @@ pub struct Hotkeys {
     /// HotKey id → action, shared with the listener thread.
     ids: Arc<Mutex<HashMap<u32, Action>>>,
     pub errors: HashMap<Action, String>,
+    /// A free shortcut to offer when the chosen one is taken by another app.
+    pub suggestions: HashMap<Action, String>,
+    /// For one-key shortcuts, which send their presses from a keyboard hook.
+    tx: Sender<Cmd>,
 }
 
 impl Hotkeys {
@@ -55,6 +59,7 @@ impl Hotkeys {
         };
 
         let thread_ids = ids.clone();
+        let tx = engine_tx.clone();
         std::thread::Builder::new()
             .name("utter-hotkey".into())
             .spawn(move || {
@@ -86,16 +91,38 @@ impl Hotkeys {
             current: HashMap::new(),
             ids,
             errors,
+            suggestions: HashMap::new(),
+            tx,
         }
     }
 
     /// Registers `text` (e.g. "Alt+Space") for `action`, replacing its previous
     /// shortcut. An empty `text` turns the shortcut off.
     pub fn apply(&mut self, action: Action, text: &str) -> Result<(), String> {
+        let text = text.trim();
+        if let Some(code) = crate::keyhook::key_code(text) {
+            // One key held on its own: the keyboard hook handles it.
+            if let Some(old) = self.current.remove(&action) {
+                if let Some(manager) = &self.manager {
+                    let _ = manager.unregister(old);
+                }
+                self.ids.lock().remove(&old.id());
+            }
+            return match crate::keyhook::set(action, Some(code), &self.tx) {
+                Ok(()) => {
+                    self.errors.remove(&action);
+                    Ok(())
+                }
+                Err(e) => {
+                    self.errors.insert(action, e.clone());
+                    Err(e)
+                }
+            };
+        }
+        let _ = crate::keyhook::set(action, None, &self.tx);
         let Some(manager) = &self.manager else {
             return Err("Global shortcuts aren't available on this system.".into());
         };
-        let text = text.trim();
         if text.is_empty() {
             if let Some(old) = self.current.remove(&action) {
                 let _ = manager.unregister(old);
@@ -105,7 +132,7 @@ impl Hotkeys {
             return Ok(());
         }
         let hotkey: HotKey = text.parse().map_err(|e: global_hotkey::hotkey::HotKeyParseError| {
-            format!("“{text}” isn't a valid shortcut ({e}). Try something like Alt+Space or Ctrl+Shift+D.")
+            format!("“{text}” isn't a valid shortcut ({e}). Try something like Alt+Space, Ctrl+Shift+D, or one key to hold such as RightAlt.")
         })?;
         if self.current.get(&action) == Some(&hotkey) {
             return Ok(());
@@ -130,6 +157,7 @@ impl Hotkeys {
                 self.ids.lock().insert(hotkey.id(), action);
                 self.current.insert(action, hotkey);
                 self.errors.remove(&action);
+                self.suggestions.remove(&action);
                 Ok(())
             }
             Err(e) => {
@@ -144,9 +172,18 @@ impl Hotkeys {
                 } else {
                     ""
                 };
-                let msg = format!(
-                    "Couldn't use “{text}”: {e}. Another app may already use it, so pick a different one.{note}"
-                );
+                let shown = pretty(text);
+                let taken = matches!(e, global_hotkey::Error::AlreadyRegistered(_));
+                match self.free_alternative(action).filter(|_| taken) {
+                    Some(free) => self.suggestions.insert(action, free),
+                    None => self.suggestions.remove(&action),
+                };
+                let msg = match e {
+                    global_hotkey::Error::AlreadyRegistered(_) => format!(
+                        "{shown} is already used by another app, so Utter can't use it. Pick a different one.{note}"
+                    ),
+                    e => format!("Couldn't use {shown}: {e}. Pick a different one.{note}"),
+                };
                 self.errors.insert(action, msg.clone());
                 Err(msg)
             }
@@ -154,10 +191,51 @@ impl Hotkeys {
     }
 }
 
+impl Hotkeys {
+    /// A shortcut no other app (and no other Utter action) holds right now,
+    /// found by briefly registering each candidate.
+    fn free_alternative(&self, action: Action) -> Option<String> {
+        let manager = self.manager.as_ref()?;
+        let candidates: &[&str] = match action {
+            Action::Dictate => &[
+                "Ctrl+Shift+Space",
+                "Alt+Shift+Space",
+                "Ctrl+Alt+D",
+                "Ctrl+Shift+D",
+            ],
+            Action::Command => &[
+                "Ctrl+Shift+Space",
+                "Alt+Shift+Space",
+                "Ctrl+Alt+E",
+                "Ctrl+Shift+E",
+                "Ctrl+Alt+K",
+            ],
+            Action::PasteLast => &[
+                "Ctrl+Alt+V",
+                "Ctrl+Shift+Alt+V",
+                "Ctrl+Alt+L",
+                "Ctrl+Shift+L",
+            ],
+        };
+        candidates.iter().find_map(|text| {
+            let hotkey: HotKey = text.parse().ok()?;
+            if self.current.values().any(|h| *h == hotkey) {
+                return None;
+            }
+            manager.register(hotkey).ok()?;
+            let _ = manager.unregister(hotkey);
+            Some(text.to_string())
+        })
+    }
+}
+
 /// "Alt+Space" → "⌥ Space" on macOS, "Alt + Space" elsewhere. For display only.
 pub fn pretty(text: &str) -> String {
     if text.trim().is_empty() {
         return "Off".into();
+    }
+    if let Some(label) = crate::keyhook::label(text) {
+        return label;
     }
     if !cfg!(target_os = "macos") {
         return text.replace('+', " + ");
@@ -179,6 +257,23 @@ pub fn pretty(text: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// The keys of a shortcut one by one, for drawing as key caps:
+/// "Ctrl+Shift+Space" → ["Ctrl", "Shift", "Space"]. Empty when it's off.
+pub fn caps(text: &str) -> Vec<String> {
+    if text.trim().is_empty() {
+        return Vec::new();
+    }
+    if let Some(label) = crate::keyhook::label(text) {
+        return vec![label];
+    }
+    let sep = if cfg!(target_os = "macos") {
+        " "
+    } else {
+        " + "
+    };
+    pretty(text).split(sep).map(str::to_string).collect()
 }
 
 #[cfg(test)]

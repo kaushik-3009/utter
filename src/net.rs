@@ -1,14 +1,29 @@
 //! Small HTTP helpers shared by the speech and AI-writing clients.
 
+use std::sync::Mutex;
 use std::time::Duration;
 
+/// A shared HTTP client for this timeout. Reusing it keeps connections open
+/// between requests, so each phrase skips the connection (and TLS) setup:
+/// tens of milliseconds for a local server, a few hundred for a cloud one.
 pub fn client(timeout_secs: u64) -> Result<reqwest::blocking::Client, String> {
-    reqwest::blocking::Client::builder()
+    static CLIENTS: Mutex<Vec<(u64, reqwest::blocking::Client)>> = Mutex::new(Vec::new());
+    let mut clients = CLIENTS.lock().map_err(|_| "Network is busy.".to_string())?;
+    if let Some((_, c)) = clients.iter().find(|(t, _)| *t == timeout_secs) {
+        return Ok(c.clone());
+    }
+    let c = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(timeout_secs))
         .connect_timeout(Duration::from_secs(15))
+        // Servers drop idle connections after a while; let go of ours first
+        // so a request never lands on one that's already closed.
+        .pool_idle_timeout(Duration::from_secs(25))
+        .tcp_nodelay(true)
         .user_agent("Utter/0.1")
         .build()
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    clients.push((timeout_secs, c.clone()));
+    Ok(c)
 }
 
 /// Sends the request and returns the JSON body, or a human-readable error.
@@ -55,6 +70,7 @@ fn describe_error(service: &str, status: u16, body: &str) -> String {
         429 => " You're being rate-limited; wait a moment.",
         _ => "",
     };
+    let detail = detail.trim().trim_end_matches('.');
     format!("{service} error {status}: {detail}.{hint}")
 }
 

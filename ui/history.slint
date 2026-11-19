@@ -1,150 +1,393 @@
-// Everything you've dictated, searchable, one click to copy again.
+// Everything you've dictated, grouped by day, searchable, one click to copy.
 
-import { ScrollView, LineEdit } from "std-widgets.slint";
-import { Theme, Card, PageHeader, Btn, Chip, EmptyState } from "theme.slint";
-import { AppState } from "state.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Column, PageHeader, Btn, EmptyState, Serif, Link } from "theme.slint";
+import { LineEdit } from "controls.slint";
+import { AppState, Prefs } from "state.slint";
 
-export component HistoryPage inherits VerticalLayout {
+/// A small tick box.
+/// The dot between actions.
+component Sep inherits Text {
+    text: "·";
+    font-size: 12.5px;
+    color: Theme.faint;
+    vertical-alignment: center;
+}
+
+component Tick inherits Rectangle {
+    in property <bool> checked;
+    callback toggled();
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border-width: 1.5px;
+    border-color: root.checked ? Theme.accent : (ta.has-hover ? Theme.muted : Theme.faint);
+    background: root.checked ? Theme.accent : transparent;
+    if root.checked: Text {
+        text: "✓";
+        font-size: 11px;
+        font-weight: 700;
+        color: Theme.bg;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.toggled();
+        }
+    }
+}
+
+export component HistoryPage inherits ScrollView {
     property <bool> confirm-clear;
+    // Ticking several dictations, and confirming their deletion.
+    property <bool> selecting;
+    property <bool> confirm-bulk;
     property <string> shown-raw;
+    // The dictation you're teaching a word from, and what you typed.
+    property <string> teaching;
+    property <string> confirm-delete;
+    property <string> teach-text;
 
-    padding-left: 32px;
-    padding-right: 32px;
-    padding-top: 28px;
-    padding-bottom: 28px;
-    spacing: 14px;
-
-    PageHeader {
-        title: "History";
-        subtitle: "Everything you've dictated, kept on this computer only.";
+    function add-word() {
+        if root.teach-text != "" {
+            Prefs.vocabulary = Prefs.vocabulary == "" ? root.teach-text : Prefs.vocabulary + ", " + root.teach-text;
+            Prefs.changed();
+        }
+        root.teach-text = "";
+        root.teaching = "";
     }
 
-    HorizontalLayout {
-        spacing: 8px;
-        LineEdit {
-            width: 320px;
-            placeholder-text: "Search your dictations";
-            text <=> AppState.history-search;
-            edited => {
-                AppState.history-search-changed();
+    Column {
+        gap: 0px;
+        PageHeader {
+            title: "History";
+            subtitle: AppState.history-summary;
+        }
+
+        if AppState.history-total > 0: HorizontalLayout {
+            spacing: 16px;
+            LineEdit {
+                placeholder-text: "Search what you said, or an app like Slack, or a tone like Email";
+                font-size: 15px;
+                text <=> AppState.history-search;
+                edited => {
+                    AppState.history-search-changed();
+                }
+            }
+
+            if !root.selecting: Link {
+                text: "Select";
+                font-size: 13.5px;
+                vertical-alignment: center;
+                clicked => {
+                    root.selecting = true;
+                }
             }
         }
 
-        for c[i] in AppState.history-chips: Chip {
-            text: c;
-            tint: Theme.muted;
-        }
-
-        Rectangle { }
-
-        if AppState.history-total > 0 && !root.confirm-clear: Btn {
-            text: "Clear history";
-            clicked => {
-                root.confirm-clear = true;
-            }
-        }
-        if root.confirm-clear: Text {
-            text: "Delete all history?";
-            color: Theme.red;
-            vertical-alignment: center;
-        }
-        if root.confirm-clear: Btn {
-            text: "Keep";
-            clicked => {
-                root.confirm-clear = false;
-            }
-        }
-        if root.confirm-clear: Btn {
-            text: "Clear all";
-            kind: 3;
-            clicked => {
-                AppState.clear-history();
-                root.confirm-clear = false;
-            }
-        }
-    }
-
-    if AppState.history-total == 0: Card {
-        EmptyState {
-            title: "Nothing here yet";
-            body: "Your dictations will appear here, newest first.";
-        }
-    }
-
-    if AppState.history-total > 0: ScrollView {
-        vertical-stretch: 1;
-        VerticalLayout {
-            spacing: 8px;
+        // Several at once: copy them together, or delete them.
+        if root.selecting: HorizontalLayout {
+            // Fixed, so the Keep/Delete buttons don't push the list down.
+            height: 54px;
+            padding-top: 14px;
+            spacing: 14px;
             alignment: start;
-            if AppState.history.length == 0: EmptyState {
-                title: "No matches";
-                body: "Try a different word.";
+            Text {
+                text: AppState.history-selected-count == 0 ? "Tick the ones you want" : AppState.history-selected-count == 1 ? "1 selected" : AppState.history-selected-count + " selected";
+                font-size: 13.5px;
+                font-weight: 500;
+                color: Theme.text;
+                vertical-alignment: center;
             }
-            for d in AppState.history: Card {
-                gap: 4px;
-                HorizontalLayout {
-                    spacing: 8px;
-                    Text {
-                        text: d.at;
-                        font-size: 12px;
-                        color: Theme.faint;
-                        vertical-alignment: center;
-                    }
 
-                    Chip {
-                        text: d.command != "" ? "Command" : d.style;
-                        tint: d.command != "" ? Theme.accent-2 : Theme.accent;
-                    }
+            if !root.confirm-bulk: Link {
+                text: AppState.history-selected-count == AppState.history.length ? "Select none" : "Select all";
+                font-size: 13.5px;
+                vertical-alignment: center;
+                clicked => {
+                    AppState.select-dictations(AppState.history-selected-count != AppState.history.length);
+                }
+            }
+            if AppState.history-selected-count > 0 && !root.confirm-bulk: Link {
+                text: "Copy";
+                font-size: 13.5px;
+                vertical-alignment: center;
+                clicked => {
+                    AppState.copy-selected-dictations();
+                }
+            }
+            if AppState.history-selected-count > 0 && !root.confirm-bulk: Link {
+                text: "Delete";
+                font-size: 13.5px;
+                color: self.hovered ? Theme.red : Theme.muted;
+                vertical-alignment: center;
+                clicked => {
+                    root.confirm-bulk = true;
+                }
+            }
+            if root.confirm-bulk: Text {
+                text: "Delete " + AppState.history-selected-count + (AppState.history-selected-count == 1 ? " dictation?" : " dictations?");
+                color: Theme.red;
+                font-size: 13.5px;
+                vertical-alignment: center;
+            }
+            if root.confirm-bulk: Btn {
+                text: "Keep";
+                clicked => {
+                    root.confirm-bulk = false;
+                }
+            }
+            if root.confirm-bulk: Btn {
+                text: "Delete";
+                kind: 3;
+                clicked => {
+                    AppState.delete-selected-dictations();
+                    root.confirm-bulk = false;
+                    root.selecting = false;
+                }
+            }
+            if !root.confirm-bulk: Link {
+                text: "Done";
+                font-size: 13.5px;
+                vertical-alignment: center;
+                clicked => {
+                    AppState.select-dictations(false);
+                    root.selecting = false;
+                }
+            }
+        }
 
-                    Text {
-                        text: d.meta;
-                        font-size: 12px;
-                        color: Theme.faint;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
+        if AppState.history-total == 0: EmptyState {
+            title: "Nothing here yet";
+            body: "Your dictations will show up here, newest first.";
+        }
 
-                    Rectangle { }
+        if AppState.history-total > 0 && AppState.history.length == 0: EmptyState {
+            title: "No matches";
+            body: "Try a different word.";
+        }
 
-                    if d.has-raw: Btn {
-                        text: root.shown-raw == d.id ? "Hide original" : (d.command != "" ? "Selected text" : "Original");
-                        clicked => {
-                            root.shown-raw = root.shown-raw == d.id ? "" : d.id;
-                        }
-                    }
-                    Btn {
-                        text: "Copy";
-                        clicked => {
-                            AppState.copy(d.text);
-                        }
-                    }
+        for d[i] in AppState.history: VerticalLayout {
+            spacing: 0px;
+            if d.day != "" && (i == 0 || AppState.history[i - 1].day != d.day): VerticalLayout {
+                padding-top: i == 0 ? 26px : 30px;
+                padding-bottom: 10px;
+                Serif {
+                    text: d.day;
+                    font-size: 19px;
+                }
+            }
 
-                    Btn {
-                        text: "Delete";
-                        clicked => {
-                            AppState.delete-dictation(d.id);
+            Rectangle {
+                height: 1px;
+                background: Theme.border-soft;
+            }
+
+            HorizontalLayout {
+                padding-top: 14px;
+                padding-bottom: 14px;
+                spacing: 0px;
+                if root.selecting: VerticalLayout {
+                    width: 28px;
+                    alignment: start;
+                    padding-top: 2px;
+                    Tick {
+                        checked: d.selected;
+                        toggled => {
+                            AppState.tick-dictation(d.id);
                         }
                     }
                 }
-
-                if d.command != "": Text {
-                    text: "“" + d.command + "”";
-                    font-italic: true;
-                    color: Theme.accent;
-                    wrap: word-wrap;
-                }
-
                 Text {
-                    text: d.text;
-                    color: Theme.text;
-                    wrap: word-wrap;
+                    width: 70px;
+                    text: d.time;
+                    font-size: 12.5px;
+                    color: Theme.muted;
+                    vertical-alignment: top;
                 }
 
-                if root.shown-raw == d.id: Text {
-                    text: d.raw;
-                    font-italic: true;
-                    color: Theme.muted;
-                    wrap: word-wrap;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 3px;
+                    if d.command != "": Serif {
+                        text: "You asked: “" + d.command + "”";
+                        font-italic: true;
+                        font-size: 14px;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: d.text;
+                        font-size: 15px;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Text {
+                            text: d.meta;
+                            font-size: 12.5px;
+                            color: Theme.muted;
+                            vertical-alignment: center;
+                        }
+
+                        if d.has-raw: Text {
+                            text: "·";
+                            font-size: 12.5px;
+                            color: Theme.faint;
+                            vertical-alignment: center;
+                        }
+                        if d.has-raw: Link {
+                            text: root.shown-raw == d.id ? "Hide original" : (d.command != "" ? "Show the text before" : "Show original");
+                            font-size: 12.5px;
+                            color: self.hovered ? Theme.accent-deep : Theme.muted;
+                            vertical-alignment: center;
+                            clicked => {
+                                root.shown-raw = root.shown-raw == d.id ? "" : d.id;
+                            }
+                        }
+
+                        // Hidden while ticking several, so a stray click can't delete one.
+                        if !root.selecting: Sep { }
+                        if !root.selecting: Link {
+                            text: "Copy";
+                            font-size: 12.5px;
+                            color: self.hovered ? Theme.accent-deep : Theme.muted;
+                            vertical-alignment: center;
+                            clicked => {
+                                AppState.copy(d.text);
+                            }
+                        }
+                        if !root.selecting: Sep { }
+                        if !root.selecting: Link {
+                            text: "Fix a word";
+                            font-size: 12.5px;
+                            color: self.hovered ? Theme.accent-deep : Theme.muted;
+                            vertical-alignment: center;
+                            clicked => {
+                                root.teach-text = "";
+                                root.teaching = root.teaching == d.id ? "" : d.id;
+                            }
+                        }
+                        if !root.selecting: Sep { }
+                        if !root.selecting && root.confirm-delete != d.id: Link {
+                            text: "Delete";
+                            font-size: 12.5px;
+                            color: self.hovered ? Theme.red : Theme.muted;
+                            vertical-alignment: center;
+                            clicked => {
+                                root.confirm-delete = d.id;
+                            }
+                        }
+                        if !root.selecting && root.confirm-delete == d.id: Link {
+                            text: "Delete it";
+                            font-size: 12.5px;
+                            color: Theme.red;
+                            vertical-alignment: center;
+                            clicked => {
+                                root.confirm-delete = "";
+                                AppState.delete-dictation(d.id);
+                            }
+                        }
+                        if !root.selecting && root.confirm-delete == d.id: Link {
+                            text: "Keep";
+                            font-size: 12.5px;
+                            vertical-alignment: center;
+                            clicked => {
+                                root.confirm-delete = "";
+                            }
+                        }
+                    }
+
+                    if root.shown-raw == d.id: Text {
+                        text: d.raw;
+                        font-size: 13.5px;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                    }
+
+                    if root.teaching == d.id: VerticalLayout {
+                        spacing: 4px;
+                        padding-top: 4px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            LineEdit {
+                                placeholder-text: "prio -> Priya, or just a name";
+                                text <=> root.teach-text;
+                                accepted => {
+                                    root.add-word();
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                Btn {
+                                    text: "Add";
+                                    kind: 2;
+                                    clicked => {
+                                        root.add-word();
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                Btn {
+                                    text: "Cancel";
+                                    clicked => {
+                                        root.teaching = "";
+                                        root.teach-text = "";
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: "Goes into Your words in Settings, and fixes it from now on. Just a name works too.";
+                            font-size: 12.5px;
+                            color: Theme.muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+            }
+        }
+
+        if AppState.history-total > 0: HorizontalLayout {
+            padding-top: 28px;
+            padding-bottom: 48px;
+            spacing: 12px;
+            alignment: start;
+            if !root.confirm-clear: Link {
+                text: "Clear all history";
+                color: self.hovered ? Theme.red : Theme.muted;
+                clicked => {
+                    root.confirm-clear = true;
+                }
+            }
+            if root.confirm-clear: Text {
+                text: "Delete every dictation? This can't be undone.";
+                color: Theme.red;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+            if root.confirm-clear: Btn {
+                text: "Keep";
+                clicked => {
+                    root.confirm-clear = false;
+                }
+            }
+            if root.confirm-clear: Btn {
+                text: "Delete all";
+                kind: 3;
+                clicked => {
+                    AppState.clear-history();
+                    root.confirm-clear = false;
                 }
             }
         }

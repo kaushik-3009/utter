@@ -9,6 +9,13 @@ import "fonts/newsreader-latin-400-normal.ttf";
 import "fonts/newsreader-latin-500-normal.ttf";
 import "fonts/newsreader-latin-400-italic.ttf";
 
+/// Time in seconds for the live animations. The app sets it 20 times a
+/// second, and only while something is moving: animation-tick() redraws at
+/// full frame rate, which took a whole CPU core away from speech-to-text.
+export global Clock {
+    in-out property <float> t;
+}
+
 export global Theme {
     out property <string> sans: "Inter";
     out property <string> serif: "Newsreader 16pt 16pt";
@@ -32,7 +39,7 @@ export global Theme {
     out property <color> green: #3f7d55;
     out property <color> amber: #9a6a1c;
     /// Widest the reading column gets on big windows.
-    out property <length> column: 640px;
+    out property <length> column: 660px; // one width for every page
 
     public pure function soft(c: color) -> color {
         return c.with-alpha(0.10);
@@ -142,7 +149,7 @@ export component Column inherits HorizontalLayout {
     in property <length> max: Theme.column;
     padding-left: 48px;
     padding-right: 48px;
-    padding-top: 56px;
+    padding-top: 64px;
     padding-bottom: 48px;
     // Spacers on both sides take only what the capped column leaves over.
     Rectangle {
@@ -167,8 +174,8 @@ export component PageHeader inherits VerticalLayout {
     in property <string> title;
     in property <string> subtitle;
     in property <string> kicker;
-    spacing: 6px;
-    padding-bottom: 18px;
+    spacing: 4px;
+    padding-bottom: 20px;
     if root.kicker != "": Text {
         text: root.kicker;
         font-size: 13px;
@@ -176,7 +183,7 @@ export component PageHeader inherits VerticalLayout {
     }
     Serif {
         text: root.title;
-        font-size: 38px;
+        font-size: 40px;
         wrap: word-wrap;
     }
 
@@ -237,6 +244,7 @@ export component Btn inherits Rectangle {
     horizontal-stretch: 0;
     vertical-stretch: 0;
     min-height: root.kind == 0 ? 26px : 32px;
+    max-height: self.min-height;
     border-radius: self.height / 2;
     border-width: root.kind == 2 ? 1px : 0px;
     border-color: ta.has-hover ? Theme.ink : #cfc6b7;
@@ -280,17 +288,25 @@ export component Pill inherits Rectangle {
     horizontal-stretch: 0;
     vertical-stretch: 0;
     min-height: 30px;
+    // As wide as the bold label, so picking one doesn't nudge its neighbours.
+    width: sizer.preferred-width;
 
-    HorizontalLayout {
-        padding-left: 0px;
-        padding-right: 0px;
-        Text {
-            text: root.text;
-            font-size: 14px;
-            font-weight: root.selected ? 500 : 400;
-            color: root.selected || ta.has-hover ? Theme.text : Theme.muted;
-            vertical-alignment: center;
-        }
+    sizer := Text {
+        text: root.text;
+        font-size: 14px;
+        font-weight: 500;
+        visible: false;
+    }
+
+    Text {
+        x: 0;
+        width: root.width;
+        height: root.height;
+        text: root.text;
+        font-size: 14px;
+        font-weight: root.selected ? 500 : 400;
+        color: root.selected || ta.has-hover ? Theme.text : Theme.muted;
+        vertical-alignment: center;
     }
 
     Rectangle {
@@ -411,6 +427,7 @@ export component Kbd inherits Rectangle {
 /// Clickable sage text.
 export component Link inherits Text {
     callback clicked;
+    out property <bool> hovered: ta.has-hover;
     color: ta.has-hover ? Theme.accent-deep : Theme.accent;
     font-size: 13px;
     ta := TouchArea {
@@ -487,7 +504,7 @@ export component LevelBars inherits Rectangle {
     property <int> n: 24;
     property <length> gap: 3px;
     property <length> bw: max(1px, (root.width - root.gap * (root.n - 1)) / root.n);
-    property <float> t: animation-tick() / 1s;
+    property <float> t: Clock.t;
     for i in 24: Rectangle {
         property <float> wobble: (Math.sin((root.t * 9 + i * 0.9) * 1rad) * 0.5 + 0.5) * 0.6 + 0.4;
         property <float> centre: 1 - (Math.abs(i - root.n / 2) / (root.n / 2)) * 0.6;
@@ -506,9 +523,11 @@ export component Orb inherits Rectangle {
     in property <float> level;
     callback clicked;
 
-    property <length> size: 80px;
+    // The box is just the button; the recording ring and the busy dots
+    // spill outside it, so the button lines up with the text column.
+    property <length> size: 56px;
     property <length> core: 56px;
-    property <float> t: animation-tick() / 1s;
+    property <float> t: Clock.t;
     property <float> lv: Math.clamp(root.level, 0, 1);
     property <color> tint: root.state == 1 ? Theme.red : Theme.ink;
 
@@ -587,10 +606,31 @@ export component NavItem inherits Rectangle {
     in property <bool> badge;
     callback clicked;
 
-    height: 30px;
+    height: 34px;
+
+    // The page you're on gets a soft pill.
+    Rectangle {
+        x: -10px;
+        width: root.width + 20px;
+        border-radius: 8px;
+        background: root.selected ? Theme.hover : (ta.has-hover ? Theme.hover.with-alpha(0.5) : transparent);
+    }
+
+    if root.icon != "": Path {
+        x: 0;
+        y: (root.height - 17px) / 2;
+        width: 17px;
+        height: 17px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.icon;
+        stroke: root.selected || ta.has-hover ? Theme.ink : Theme.muted;
+        stroke-width: 1.6px;
+        fill: transparent;
+    }
 
     t := Text {
-        x: 0;
+        x: root.icon != "" ? 28px : 0px;
         y: (root.height - self.height) / 2;
         text: root.label;
         font-size: 14px;
@@ -601,7 +641,7 @@ export component NavItem inherits Rectangle {
     if root.badge: Dot {
         size: 6px;
         tint: Theme.red;
-        x: t.width + 8px;
+        x: t.x + t.width + 8px;
         y: (root.height - 6px) / 2;
     }
 
