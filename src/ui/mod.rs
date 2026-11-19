@@ -106,7 +106,20 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     // The native window only exists once the event loop runs, so size it then.
     {
         let ctl = ctl.clone();
-        slint::Timer::single_shot(Duration::from_millis(50), move || ctl.fit_to_screen());
+        slint::Timer::single_shot(Duration::from_millis(50), move || {
+            ctl.fit_to_screen();
+            ctl.apply_theme();
+        });
+    }
+    // Picks up Windows switching between light and dark.
+    let theme_timer = slint::Timer::default();
+    {
+        let ctl = ctl.clone();
+        theme_timer.start(
+            slint::TimerMode::Repeated,
+            Duration::from_secs(2),
+            move || ctl.apply_theme(),
+        );
     }
     slint::run_event_loop_until_quit()?;
     let _ = ctl.overlay.hide();
@@ -323,6 +336,44 @@ impl Ctl {
         self.state().set_page(page);
     }
 
+    /// Light or dark, from Settings › Appearance or else Windows' app mode.
+    /// Runs at start, when settings change and every couple of seconds (so
+    /// "Match Windows" follows a change made while Utter is open).
+    pub(crate) fn apply_theme(&self) {
+        static LAST_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(u8::MAX);
+        let mode = self.settings().appearance;
+        let changed = LAST_MODE.swap(mode, Ordering::Relaxed) != mode;
+        let mut dark = mode == 2;
+        self.app.window().with_winit_window(|w| {
+            if mode == 0 {
+                // Follow the system: no forced theme, then ask what it is.
+                if changed {
+                    w.set_theme(None);
+                }
+                dark = w.theme() == Some(winit::window::Theme::Dark);
+            } else if changed {
+                // Also turns the title bar dark or light.
+                w.set_theme(Some(if dark {
+                    winit::window::Theme::Dark
+                } else {
+                    winit::window::Theme::Light
+                }));
+            }
+        });
+        let theme = self.app.global::<Theme>();
+        if theme.get_dark() != dark {
+            theme.set_dark(dark);
+        }
+        // The frame too (also on the first run, to match the light cream).
+        static FRAME_DARK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(u8::MAX);
+        if FRAME_DARK.swap(u8::from(dark), Ordering::Relaxed) != u8::from(dark) {
+            #[cfg(windows)]
+            self.app
+                .window()
+                .with_winit_window(|w| paint_frame(w, dark));
+        }
+    }
+
     /// Sizes the window to fit the screen (minus taskbar and title bar) and
     /// centres it.
     fn fit_to_screen(&self) {
@@ -449,6 +500,7 @@ impl Ctl {
 
         p.set_run_in_background(s.run_in_background);
         p.set_launch_at_login(s.launch_at_login);
+        p.set_appearance(i32::from(s.appearance));
         p.set_onboarded(s.onboarded);
     }
 
@@ -466,6 +518,7 @@ impl Ctl {
         s.voice_commands = p.get_voice_commands();
         s.live_typing = p.get_live_typing();
         s.app_aware = p.get_app_aware();
+        s.appearance = p.get_appearance().clamp(0, 2) as u8;
         s.auto_stop_silence_secs = if p.get_auto_stop() {
             p.get_auto_stop_secs().clamp(1.0, 8.0)
         } else {
@@ -530,6 +583,7 @@ impl Ctl {
         let before = self.settings();
         let after = self.read_prefs(&before);
         self.commit(before, after);
+        self.apply_theme();
     }
 
     /// Changes settings from Rust (buttons that set several fields at once).
@@ -634,6 +688,20 @@ impl Ctl {
             let _ = open::that(url.as_str());
         });
         state.set_can_pick_files(cfg!(windows));
+        // Keys read from .env, so their empty fields can say where the key is.
+        state.set_env_keys(
+            std::rc::Rc::new(slint::VecModel::from(
+                [
+                    "OPENROUTER_API_KEY",
+                    "OPENAI_API_KEY",
+                    "GROQ_API_KEY",
+                    "HF_TOKEN",
+                ]
+                .map(crate::config::env_has)
+                .to_vec(),
+            ))
+            .into(),
+        );
         state.set_demo(crate::demo::on());
         state.on_pick_calendar_file(|| crate::calendar::pick_file().unwrap_or_default().into());
 
@@ -887,6 +955,74 @@ impl Ctl {
             w.set_outer_position(winit::dpi::PhysicalPosition::new(x, y));
         });
     }
+}
+
+/// Paints the window's title bar and border to match the app: dark mode for
+/// the caption buttons, and on Windows 11 the app's own background and
+/// border colours (older versions ignore what they don't know).
+#[cfg(windows)]
+fn paint_frame(w: &winit::window::Window, dark: bool) {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmSetWindowAttribute(
+            hwnd: isize,
+            attr: u32,
+            value: *const std::ffi::c_void,
+            size: u32,
+        ) -> i32;
+    }
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn SetWindowPos(
+            hwnd: isize,
+            after: isize,
+            x: i32,
+            y: i32,
+            cx: i32,
+            cy: i32,
+            flags: u32,
+        ) -> i32;
+    }
+    const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
+    const DWMWA_BORDER_COLOR: u32 = 34;
+    const DWMWA_CAPTION_COLOR: u32 = 35;
+    const DWMWA_TEXT_COLOR: u32 = 36;
+    // SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+    const REDRAW_FRAME: u32 = 0x1 | 0x2 | 0x4 | 0x10 | 0x20;
+    // COLORREF is 0x00BBGGRR. These are Theme.bg, Theme.border and Theme.text.
+    let rgb = |c: u32| ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff);
+    let (caption, border, text) = if dark {
+        (rgb(0x1c1a17), rgb(0x3d3831), rgb(0xece6dc))
+    } else {
+        (rgb(0xf7f4ee), rgb(0xe2dbcf), rgb(0x2b2722))
+    };
+    let Ok(handle) = w.window_handle() else {
+        return;
+    };
+    let RawWindowHandle::Win32(h) = handle.as_raw() else {
+        return;
+    };
+    let hwnd = h.hwnd.get();
+    let on: i32 = dark.into();
+    let set = |attr: u32, value: &u32| {
+        // SAFETY: a live window handle and a 4-byte value, as the API expects.
+        unsafe { DwmSetWindowAttribute(hwnd, attr, std::ptr::from_ref(value).cast(), 4) };
+    };
+    // SAFETY: as above; a BOOL is 4 bytes.
+    unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            (&raw const on).cast(),
+            4,
+        );
+    }
+    set(DWMWA_CAPTION_COLOR, &caption);
+    set(DWMWA_BORDER_COLOR, &border);
+    set(DWMWA_TEXT_COLOR, &text);
+    // SAFETY: only asks Windows to redraw this window's frame.
+    unsafe { SetWindowPos(hwnd, 0, 0, 0, 0, 0, REDRAW_FRAME) };
 }
 
 pub(crate) fn phase_index(p: Phase) -> i32 {

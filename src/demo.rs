@@ -326,13 +326,13 @@ fn meetings() -> Vec<Meeting> {
     sync.segments = vec![
         seg(
             0.0,
-            "Them",
+            "Speaker 1",
             "Release is on track for Thursday. QA signed off on the billing fixes last night.",
         ),
         seg(7.0, "Me", "Great. Any blockers on the migration side?"),
         seg(
             11.0,
-            "Them",
+            "Speaker 2",
             "Postgres 16 is the big one. We need a runbook before we touch production.",
         ),
         seg(
@@ -342,17 +342,17 @@ fn meetings() -> Vec<Meeting> {
         ),
         seg(
             24.0,
-            "Them",
+            "Speaker 1",
             "Lee is out Friday, so let's do the demo Wednesday.",
         ),
         seg(
             30.0,
-            "Them",
+            "Speaker 1",
             "Marco, can you check the flaky retry test before then? It failed twice this week.",
         ),
         seg(
             37.0,
-            "Them",
+            "Speaker 2",
             "Yes, I think it's a timeout in the billing worker. I'll pair with Priya on it.",
         ),
         seg(
@@ -360,9 +360,16 @@ fn meetings() -> Vec<Meeting> {
             "Me",
             "Let's also decide on the on-call rotation. Two weeks each?",
         ),
-        seg(50.0, "Them", "Two weeks works. Priya starts, then Marco."),
+        seg(
+            50.0,
+            "Speaker 1",
+            "Two weeks works. Priya starts, then Marco.",
+        ),
         seg(56.0, "Me", "Done. I'll update the calendar."),
     ];
+    // Told apart by voice (src/speakers.rs); one already renamed.
+    sync.speaker_names
+        .insert("Speaker 1".into(), "Priya".into());
     sync.notes = Some("## Updates\n- Release on track for Thursday; QA signed off on the billing fixes.\n- Postgres 16 upgrade is the main migration risk: no production changes without a runbook.\n- The flaky retry test failed twice this week, likely a timeout in the billing worker.\n\n## Decisions\n- Demo moves to **Wednesday** (Lee is out Friday).\n- On-call rotation is two weeks each: Priya first, then Marco.\n\n## Action items\n- [ ] **You:** write the PostgreSQL upgrade runbook (draft by Monday)\n- [ ] **Marco + Priya:** fix the flaky retry test before the demo\n- [ ] **You:** put the on-call rotation in the calendar".into());
 
     let mut interview = make(

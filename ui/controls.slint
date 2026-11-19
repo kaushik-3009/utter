@@ -3,8 +3,10 @@
 // changes where it imports them from.
 
 import { Theme, Kbd } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
 
-/// A one-line text field: no box, just a hairline under the text.
+/// A one-line text field in a soft box. `bare: true` drops the box for
+/// editing a line of a document in place.
 export component LineEdit inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder-text;
@@ -12,21 +14,66 @@ export component LineEdit inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> read-only: false;
     in property <length> font-size: 14px;
+    in property <bool> bare: false;
+    /// A magnifying glass at the start, for search boxes.
+    in property <bool> search: false;
+    /// Room kept clear at the end, for a button drawn over the box.
+    in property <length> end-space: 0px;
     out property <bool> has-focus: input.has-focus;
     callback edited(string);
     callback accepted(string);
     forward-focus: input;
 
+    property <length> pad: root.bare ? 0px : (root.search ? 34px : 12px);
+
     horizontal-stretch: 1;
     vertical-stretch: 0;
     min-width: 60px;
-    min-height: 34px;
+    min-height: root.bare ? 30px : max(Theme.control, root.font-size * 2.3);
+    preferred-height: self.min-height;
     opacity: root.enabled ? 1 : 0.5;
+    border-radius: root.bare ? 0px : Theme.radius;
+    background: root.bare ? transparent : Theme.field;
+    border-width: root.bare ? 0px : 1px;
+    border-color: input.has-focus ? Theme.accent : (hover.has-hover ? Theme.faint : Theme.line);
+    animate border-color { duration: Theme.quick; }
+
+    // A soft ring while you type in it.
+    if !root.bare: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: root.width + 6px;
+        height: root.height + 6px;
+        border-radius: Theme.radius + 3px;
+        border-width: 3px;
+        border-color: input.has-focus ? Theme.focus : transparent;
+        animate border-color { duration: Theme.quick; }
+    }
+
+    hover := TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => {
+            input.focus();
+        }
+    }
+
+    if root.search: Path {
+        x: 12px;
+        y: (root.height - 14px) / 2;
+        width: 14px;
+        height: 14px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M10.5 3 a7.5 7.5 0 1 0 0 15 a7.5 7.5 0 1 0 0 -15 Z M16 16 L21 21";
+        stroke: input.has-focus ? Theme.text : Theme.faint;
+        stroke-width: 2.2px;
+        fill: transparent;
+    }
 
     if root.text == "": Text {
-        x: 0;
-        width: root.width;
-        height: root.height;
+        x: root.pad;
+        width: root.width - root.pad - (root.bare ? 0px : 10px) - root.end-space;
+        height: root.height - (root.bare ? 0px : 2px);
         text: root.placeholder-text;
         font-size: root.font-size;
         color: Theme.faint;
@@ -35,9 +82,9 @@ export component LineEdit inherits Rectangle {
     }
 
     input := TextInput {
-        x: 0;
-        width: root.width;
-        height: root.height;
+        x: root.pad;
+        width: root.width - root.pad - (root.bare ? 0px : 10px) - root.end-space;
+        height: root.height - (root.bare ? 0px : 2px);
         text <=> root.text;
         input-type: root.input-type;
         enabled: root.enabled;
@@ -46,7 +93,7 @@ export component LineEdit inherits Rectangle {
         font-size: root.font-size;
         color: Theme.text;
         vertical-alignment: center;
-        selection-background-color: Theme.accent.with-alpha(0.22);
+        selection-background-color: Theme.accent.with-alpha(0.28);
         selection-foreground-color: Theme.text;
         edited => {
             root.edited(self.text);
@@ -56,57 +103,68 @@ export component LineEdit inherits Rectangle {
         }
     }
 
-    Rectangle {
+    // In place: a hairline under the text, darker while you type.
+    if root.bare: Rectangle {
         x: 0;
         y: root.height - self.height;
         width: root.width;
         height: input.has-focus ? 1.5px : 1px;
-        background: input.has-focus ? Theme.ink : #d9d1c3;
+        background: input.has-focus ? Theme.accent : Theme.line;
     }
 }
 
-/// A choice shown as its current value, underlined; click it for the list.
+/// A choice in a soft box with a chevron; click it for the list.
 export component ComboBox inherits Rectangle {
     in property <[string]> model;
     in-out property <int> current-index: 0;
     out property <string> current-value: root.model[root.current-index];
     in property <bool> enabled: true;
+    // Open the list from the left edge (for a list that sits after its label).
+    in property <bool> popup-left: false;
     callback selected(string);
 
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    min-height: 30px;
+    // Fills its row and centres the box, so it lines up with the row's text.
+    min-height: Theme.control;
+    min-width: 120px;
     opacity: root.enabled ? 1 : 0.5;
+    property <length> box-top: (root.height - Theme.control) / 2;
+
+    Rectangle {
+        y: root.box-top;
+        height: Theme.control;
+        border-radius: Theme.radius;
+        background: ta.has-hover ? Theme.card : Theme.field;
+        border-width: 1px;
+        border-color: ta.has-hover ? Theme.faint : Theme.line;
+        animate background, border-color { duration: Theme.quick; }
+    }
 
     HorizontalLayout {
-        spacing: 6px;
-        alignment: start;
-        VerticalLayout {
-            alignment: center;
-            spacing: 1px;
-            Text {
-                text: root.current-value;
-                font-size: 13.5px;
-                color: Theme.text;
-                overflow: elide;
-            }
-
-            Rectangle {
-                height: 1px;
-                background: ta.has-hover ? Theme.ink : #c4b9a8;
-            }
+        padding-left: 12px;
+        padding-right: 11px;
+        spacing: 10px;
+        padding-bottom: 2px;
+        Text {
+            text: root.current-value;
+            font-size: 13.5px;
+            color: Theme.text;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
         }
 
         VerticalLayout {
             alignment: center;
             Path {
-                width: 8px;
-                height: 5px;
-                viewbox-width: 8;
-                viewbox-height: 5;
-                commands: "M0.5 0.5 L4 4 L7.5 0.5";
-                stroke: Theme.muted;
-                stroke-width: 1.3px;
+                width: 9px;
+                height: 6px;
+                viewbox-width: 9;
+                viewbox-height: 6;
+                commands: "M0.75 0.75 L4.5 4.75 L8.25 0.75";
+                stroke: ta.has-hover ? Theme.text : Theme.muted;
+                stroke-width: 1.5px;
                 fill: transparent;
             }
         }
@@ -120,24 +178,186 @@ export component ComboBox inherits Rectangle {
         }
     }
 
+    // Long lists scroll instead of growing past the window.
+    property <length> list-height: root.model.length * 32px + 10px;
+
     popup := PopupWindow {
-        x: -10px;
-        y: root.height + 2px;
-        width: max(root.width + 20px, 200px);
-        Rectangle {
+        // Edges line up with the box; most boxes sit at the right of a row.
+        x: root.popup-left ? 0px : root.width - self.width;
+        y: root.box-top + Theme.control + 6px;
+        width: min(380px, max(root.width, 180px, sizer.preferred-width + 56px));
+        height: min(root.list-height, 320px);
+        // Measures the longest item, so the list is wide enough to show it
+        // whole. Inside the popup, so it never widens the box.
+        sizer := VerticalLayout {
+            visible: false;
+            for item in root.model: Text {
+                text: item;
+                font-size: 13.5px;
+                font-weight: 500;
+            }
+        }
+
+        panel := Rectangle {
+            // Fades and drops in a few pixels when it opens.
+            opacity: 0;
+            y: -4px;
+            init => {
+                self.opacity = 1;
+                self.y = 0;
+            }
+            animate opacity { duration: 120ms; easing: ease-out; }
+            animate y { duration: 160ms; easing: ease-out; }
+            height: parent.height;
             background: Theme.card;
             border-radius: 10px;
             border-width: 1px;
             border-color: Theme.border;
-            drop-shadow-color: #2b272222;
-            drop-shadow-blur: 18px;
-            drop-shadow-offset-y: 6px;
+            drop-shadow-color: Theme.shadow;
+            drop-shadow-blur: 20px;
+            drop-shadow-offset-y: 8px;
+            clip: true;
+            ScrollView {
+                VerticalLayout {
+                    padding: 5px;
+                    for item[i] in root.model: Rectangle {
+                        height: 32px;
+                        border-radius: 6px;
+                        background: row.has-hover ? Theme.hover : (i == root.current-index ? Theme.accent.with-alpha(0.08) : transparent);
+                        animate background { duration: 90ms; }
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 8px;
+                            Text {
+                                text: item;
+                                font-size: 13.5px;
+                                color: i == root.current-index ? Theme.accent-deep : Theme.text;
+                                font-weight: i == root.current-index ? 500 : 400;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                overflow: elide;
+                            }
+
+                            if i == root.current-index: VerticalLayout {
+                                alignment: center;
+                                Path {
+                                    width: 11px;
+                                    height: 8px;
+                                    viewbox-width: 11;
+                                    viewbox-height: 8;
+                                    commands: "M0.75 4 L4 7 L10.25 0.75";
+                                    stroke: Theme.accent;
+                                    stroke-width: 1.6px;
+                                    fill: transparent;
+                                }
+                            }
+                        }
+
+                        row := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.current-index = i;
+                                root.selected(item);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A model id you can type, with a list of good ones a click away: an
+/// editable box with a chevron that opens the suggestions.
+export component ModelField inherits Rectangle {
+    in-out property <string> text;
+    in property <[string]> suggestions;
+    in property <length> font-size: 14px;
+    callback edited(string);
+    callback picked(string);
+
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    min-height: Theme.control;
+    preferred-height: self.min-height;
+
+    field := LineEdit {
+        width: root.width;
+        height: root.height;
+        font-size: root.font-size;
+        text <=> root.text;
+        end-space: root.suggestions.length > 0 ? 30px : 0px;
+        edited(t) => {
+            root.edited(t);
+        }
+    }
+
+    if root.suggestions.length > 0: Rectangle {
+        x: root.width - 34px;
+        y: (root.height - 28px) / 2;
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        background: open-ta.has-hover ? Theme.hover : transparent;
+        animate background { duration: Theme.quick; }
+        Path {
+            width: 9px;
+            height: 6px;
+            viewbox-width: 9;
+            viewbox-height: 6;
+            commands: "M0.75 0.75 L4.5 4.75 L8.25 0.75";
+            stroke: open-ta.has-hover ? Theme.text : Theme.muted;
+            stroke-width: 1.5px;
+            fill: transparent;
+        }
+
+        open-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                list.show();
+            }
+        }
+    }
+
+    list := PopupWindow {
+        x: 0;
+        y: root.height + 6px;
+        width: root.width;
+        height: min(root.suggestions.length * 32px + 34px, 320px);
+        Rectangle {
+            opacity: 0;
+            init => {
+                self.opacity = 1;
+            }
+            animate opacity { duration: 120ms; easing: ease-out; }
+            background: Theme.card;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-color: Theme.shadow;
+            drop-shadow-blur: 20px;
+            drop-shadow-offset-y: 8px;
+            clip: true;
             VerticalLayout {
-                padding: 6px;
-                for item[i] in root.model: Rectangle {
-                    height: 30px;
+                padding: 5px;
+                HorizontalLayout {
+                    height: 24px;
+                    padding-left: 10px;
+                    Text {
+                        text: "Suggested";
+                        font-size: 11.5px;
+                        font-weight: 500;
+                        color: Theme.faint;
+                        vertical-alignment: center;
+                    }
+                }
+
+                for item in root.suggestions: Rectangle {
+                    height: 32px;
                     border-radius: 6px;
-                    background: row.has-hover ? Theme.hover : transparent;
+                    background: row.has-hover ? Theme.hover : (item == root.text ? Theme.accent.with-alpha(0.08) : transparent);
+                    animate background { duration: 90ms; }
                     HorizontalLayout {
                         padding-left: 10px;
                         padding-right: 10px;
@@ -145,26 +365,33 @@ export component ComboBox inherits Rectangle {
                         Text {
                             text: item;
                             font-size: 13.5px;
-                            color: Theme.text;
-                            font-weight: i == root.current-index ? 500 : 400;
+                            color: item == root.text ? Theme.accent-deep : Theme.text;
+                            font-weight: item == root.text ? 500 : 400;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
                             overflow: elide;
                         }
 
-                        if i == root.current-index: Text {
-                            text: "✓";
-                            color: Theme.accent;
-                            font-size: 13px;
-                            vertical-alignment: center;
+                        if item == root.text: VerticalLayout {
+                            alignment: center;
+                            Path {
+                                width: 11px;
+                                height: 8px;
+                                viewbox-width: 11;
+                                viewbox-height: 8;
+                                commands: "M0.75 4 L4 7 L10.25 0.75";
+                                stroke: Theme.accent;
+                                stroke-width: 1.6px;
+                                fill: transparent;
+                            }
                         }
                     }
 
                     row := TouchArea {
                         mouse-cursor: pointer;
                         clicked => {
-                            root.current-index = i;
-                            root.selected(item);
+                            root.text = item;
+                            root.picked(item);
                         }
                     }
                 }
@@ -215,7 +442,7 @@ export component Slider inherits Rectangle {
         width: root.knob;
         height: root.knob;
         border-radius: root.knob / 2;
-        background: white;
+        background: #ffffff;
         border-width: 1.5px;
         border-color: ta.has-hover || ta.pressed ? Theme.accent-deep : Theme.accent;
     }
@@ -249,7 +476,7 @@ export component Slider inherits Rectangle {
 /// A shortcut as key caps: ["Ctrl", "Shift", "Space"] → [Ctrl] [Shift] [Space].
 export component KeyCaps inherits HorizontalLayout {
     in property <[string]> keys;
-    spacing: 4px;
+    spacing: 6px;
     horizontal-stretch: 0;
     alignment: start;
     for k in root.keys: VerticalLayout {

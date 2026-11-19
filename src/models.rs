@@ -125,7 +125,9 @@ pub fn downloaded_models() -> Vec<(String, u64)> {
     if let Ok(entries) = std::fs::read_dir(config::models_dir()) {
         for e in entries.flatten() {
             let name = e.file_name().to_string_lossy().to_string();
-            if name.ends_with(".part") || name.starts_with('.') {
+            // Folders hold other models (speakers, streaming), not Whisper ones.
+            let is_dir = e.file_type().is_ok_and(|t| t.is_dir());
+            if is_dir || name.ends_with(".part") || name.starts_with('.') {
                 continue;
             }
             let size = e.metadata().map(|m| m.len()).unwrap_or(0);

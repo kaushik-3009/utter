@@ -1,7 +1,7 @@
 // Home page: the headline, the record button, tone, numbers, latest result.
 
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Card, Column, PageHeader, SectionLabel, Muted, Btn, Pill, Chip, Kbd, Orb, LevelBars, Serif, Toggle, Link } from "theme.slint";
+import { Theme, Card, Column, PageHeader, SectionLabel, Muted, Btn, Pill, Chip, Kbd, Orb, LevelBars, Serif, Toggle, Link, Segmented, Hint } from "theme.slint";
 import { AppState, Prefs, Page } from "state.slint";
 import { KeyCaps, LineEdit } from "controls.slint";
 
@@ -265,6 +265,7 @@ component Recorder inherits HorizontalLayout {
 }
 
 component StyleSection inherits Card {
+    gap: 14px;
     HorizontalLayout {
         SectionLabel {
             text: "Tone";
@@ -273,48 +274,39 @@ component StyleSection inherits Card {
 
         Rectangle { }
 
-        Link {
-            text: "Change per app";
-            vertical-alignment: center;
-            clicked => {
-                AppState.settings-section = 1;
-                AppState.page = Page.settings;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Link {
+                kind: 1;
+                text: "Change per app";
+                clicked => {
+                    AppState.settings-section = 6;
+                    AppState.page = Page.settings;
+                }
             }
         }
 
-        Text {
-            text: "  ·  ";
-            font-size: 13px;
-            color: Theme.faint;
-            vertical-alignment: center;
-        }
-
-        Text {
-            text: Prefs.polish ? "AI polish is on · " : "AI polish is off · ";
-            font-size: 13px;
-            color: Theme.muted;
-            vertical-alignment: center;
-        }
-
-        Link {
-            text: Prefs.polish ? "Turn off" : "Turn on";
-            vertical-alignment: center;
-            clicked => {
-                Prefs.polish = !Prefs.polish;
+        // A real switch: on, the AI tidies your words to the tone below.
+        Toggle {
+            horizontal-stretch: 0;
+            text: "AI polish";
+            checked: Prefs.polish;
+            toggled => {
+                Prefs.polish = self.checked;
                 Prefs.changed();
             }
         }
     }
 
-    FlexboxLayout {
-        flex-wrap: wrap;
-        spacing-horizontal: 22px;
-        spacing-vertical: 4px;
-        for name[i] in AppState.style-names: Pill {
-            text: name;
+    HorizontalLayout {
+        padding-top: 4px;
+        alignment: start;
+        Segmented {
+            options: AppState.style-names;
             // With AI polish off you get your words as heard, so show Verbatim.
-            selected: Prefs.polish ? Prefs.style == i : i == 0;
-            clicked => {
+            current: Prefs.polish ? Prefs.style : 0;
+            picked(i) => {
                 if i == 0 {
                     Prefs.polish = false;
                 } else {
@@ -326,18 +318,10 @@ component StyleSection inherits Card {
         }
     }
 
-    // Room for two hint lines, so switching tone doesn't make the page jump.
-    VerticalLayout {
-        min-height: 40px;
-        spacing: 4px;
-        alignment: start;
-        Muted {
-            text: AppState.style-hint;
-        }
-
-        if AppState.smart-hint != "": Muted {
-            text: AppState.smart-hint;
-        }
+    // What the tone does, set apart in its own panel.
+    Hint {
+        text: AppState.style-hint;
+        detail: AppState.smart-hint;
     }
 
     if AppState.needs-llm != "": HorizontalLayout {
@@ -364,11 +348,13 @@ component LastSection inherits Card {
     property <bool> show-raw;
     property <bool> teaching;
     property <string> teach-text;
+    property <string> taught;
 
     function add-word() {
         if root.teach-text != "" {
             Prefs.vocabulary = Prefs.vocabulary == "" ? root.teach-text : Prefs.vocabulary + ", " + root.teach-text;
             Prefs.changed();
+            root.taught = "Got it. Saved to Your words in Settings.";
         }
         root.teach-text = "";
         root.teaching = false;
@@ -401,20 +387,13 @@ component LastSection inherits Card {
 
     HorizontalLayout {
         spacing: 6px;
-        alignment: start;
         Text {
             text: AppState.last-meta;
             font-size: 12.5px;
             color: Theme.muted;
             vertical-alignment: center;
             overflow: elide;
-        }
-
-        Text {
-            text: "·";
-            font-size: 12.5px;
-            color: Theme.faint;
-            vertical-alignment: center;
+            horizontal-stretch: 1;
         }
 
         Btn {
@@ -424,25 +403,11 @@ component LastSection inherits Card {
             }
         }
 
-        if AppState.last-raw != "": Text {
-            text: "·";
-            font-size: 12.5px;
-            color: Theme.faint;
-            vertical-alignment: center;
-        }
-
         if AppState.last-raw != "": Btn {
             text: root.show-raw ? "Hide original" : "Show original";
             clicked => {
                 root.show-raw = !root.show-raw;
             }
-        }
-
-        Text {
-            text: "·";
-            font-size: 12.5px;
-            color: Theme.faint;
-            vertical-alignment: center;
         }
 
         Btn {
@@ -453,14 +418,8 @@ component LastSection inherits Card {
             }
         }
 
-        Text {
-            text: "·";
-            font-size: 12.5px;
-            color: Theme.faint;
-            vertical-alignment: center;
-        }
-
-        Btn {
+        Link {
+            kind: 1;
             text: "All dictations";
             clicked => {
                 AppState.page = Page.history;
@@ -472,6 +431,20 @@ component LastSection inherits Card {
         text: AppState.last-raw;
         color: Theme.muted;
         wrap: word-wrap;
+    }
+
+    // A moment's confirmation after "Teach it".
+    if root.taught != "" && !root.teaching: Text {
+        text: root.taught;
+        font-size: 13px;
+        color: Theme.green;
+    }
+    Timer {
+        interval: 4s;
+        running: root.taught != "";
+        triggered => {
+            root.taught = "";
+        }
     }
 
     if root.teaching: HorizontalLayout {

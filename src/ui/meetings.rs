@@ -689,6 +689,7 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
         }
         .into(),
         has_notes: m.notes.is_some(),
+        notes_edited: m.notes_edited && m.notes.is_some(),
         template_label: templates::name_for(&m.template).into(),
         template_index: template_index(&template),
         has_recording: m.audio_path().is_file() || m.system_audio_path().is_file(),

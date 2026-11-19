@@ -3,7 +3,7 @@
 // that blend both, and ask questions about the meeting.
 
 import { ScrollView, Spinner } from "std-widgets.slint";
-import { Theme, Muted, Btn, Pill, Chip, Dot, EmptyState, LevelBars, Toggle, Serif, Link } from "theme.slint";
+import { Theme, Muted, Btn, Pill, Chip, Dot, EmptyState, LevelBars, Toggle, Serif, Link, Suggestion } from "theme.slint";
 import { LineEdit, ComboBox, NotesArea } from "controls.slint";
 import { AppState, Prefs, Page, SegmentRow, MdLine, SourceRow } from "state.slint";
 import { Markdown } from "markdown.slint";
@@ -118,7 +118,7 @@ component SpeakerChip inherits HorizontalLayout {
 
             Text {
                 text: "Rename";
-                font-size: 11px;
+                font-size: 12px;
                 color: ta.has-hover ? Theme.accent : Theme.faint;
                 vertical-alignment: center;
             }
@@ -174,14 +174,6 @@ component Rule inherits Rectangle {
     background: Theme.border-soft;
 }
 
-/// "Copy · Rewrite · More" style actions separated by dots.
-component Sep inherits Text {
-    text: "·";
-    font-size: 13px;
-    color: Theme.faint;
-    vertical-alignment: center;
-}
-
 component CallBanner inherits Rectangle {
     background: Theme.card;
     border-color: Theme.border-soft;
@@ -212,10 +204,14 @@ component CallBanner inherits Rectangle {
             }
         }
 
-        Btn {
-            text: "Not now";
-            clicked => {
-                AppState.dismiss-call();
+        // Centred on the taller "Start notes" button.
+        VerticalLayout {
+            alignment: center;
+            Btn {
+                text: "Not now";
+                clicked => {
+                    AppState.dismiss-call();
+                }
             }
         }
     }
@@ -245,7 +241,7 @@ component MeetingRowView inherits Rectangle {
         Serif {
             text: root.title;
             font-size: 17px;
-            font-weight: root.selected ? 500 : 400;
+            font-weight: 400;
             overflow: elide;
         }
 
@@ -425,7 +421,7 @@ component MeetingList inherits Rectangle {
             height: 36px;
             border-radius: 18px;
             // An outline, so the start page's "Start recording" is the one main button.
-            background: AppState.live ? #f1e3dc : (start-ta.has-hover ? Theme.card : transparent);
+            background: AppState.live ? Theme.rec-soft : (start-ta.has-hover ? Theme.card : transparent);
             border-width: AppState.live ? 0px : 1px;
             border-color: Theme.border;
             HorizontalLayout {
@@ -437,7 +433,7 @@ component MeetingList inherits Rectangle {
                     alignment: center;
                     Dot {
                         size: 6px;
-                        tint: AppState.live && AppState.live-paused ? Theme.amber : #d9735c;
+                        tint: AppState.live && AppState.live-paused ? Theme.amber : Theme.rec;
                     }
                 }
 
@@ -445,7 +441,7 @@ component MeetingList inherits Rectangle {
                     text: AppState.live ? (AppState.live-paused ? "Paused · " : "Recording · ") + AppState.live-clock : "Start a meeting";
                     font-size: 13.5px;
                     font-weight: 500;
-                    color: AppState.live ? #8f3a27 : Theme.text;
+                    color: AppState.live ? Theme.rec-text : Theme.text;
                     vertical-alignment: center;
                 }
             }
@@ -462,6 +458,7 @@ component MeetingList inherits Rectangle {
         }
 
         if AppState.meeting-total > 0: LineEdit {
+            search: true;
             placeholder-text: "Search meetings";
             font-size: 13.5px;
             text <=> AppState.meeting-search;
@@ -597,7 +594,7 @@ component MeetingList inherits Rectangle {
                         text: m.group;
                         font-size: 12px;
                         color: Theme.muted;
-                        height: i == 0 ? 26px : 44px;
+                        height: i == 0 ? 26px : 38px;
                         vertical-alignment: bottom;
                     }
                     if m.group != "" && (i == 0 || AppState.meetings[i - 1].group != m.group): Rectangle {
@@ -620,8 +617,8 @@ component MeetingList inherits Rectangle {
                 x: 0;
                 y: 0;
                 width: parent.width - 14px;
-                height: 18px;
-                background: @linear-gradient(180deg, Theme.bg 0%, Theme.bg.transparentize(100%) 100%);
+                height: 30px;
+                background: @linear-gradient(180deg, Theme.bg 0%, Theme.bg 30%, Theme.bg.transparentize(100%) 100%);
             }
             if list-sv.content-y + list-sv.content-height > list-sv.visible-height + 1px: Rectangle {
                 x: 0;
@@ -1014,6 +1011,15 @@ component StartView inherits VerticalLayout {
         }
 
         for t in AppState.todos: Rectangle {
+            // The whole row opens its meeting; the box (drawn above) ticks it.
+            background: row-ta.has-hover ? Theme.hover.with-alpha(0.4) : transparent;
+            row-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    AppState.select-meeting(t.meeting);
+                }
+            }
+
             Rule {
                 x: 0;
                 y: 0;
@@ -1039,7 +1045,7 @@ component StartView inherits VerticalLayout {
                             width: 9px;
                             height: 7px;
                             commands: "M 0.5 3.5 L 3.5 6.5 L 8.5 0.5";
-                            stroke: white;
+                            stroke: Theme.on-accent;
                             stroke-width: 1.6px;
                             viewbox-width: 9;
                             viewbox-height: 7;
@@ -1066,6 +1072,7 @@ component StartView inherits VerticalLayout {
                     HorizontalLayout {
                         alignment: start;
                         Link {
+                            kind: 2;
                             text: t.title + " · " + t.when;
                             font-size: 12px;
                             color: self.hovered ? Theme.accent : Theme.muted;
@@ -1154,9 +1161,10 @@ component AskAllView inherits VerticalLayout {
             }
             if !AppState.all-asking: FlexboxLayout {
                 flex-wrap: wrap;
-                spacing-horizontal: 16px;
-                spacing-vertical: 4px;
-                for q in AppState.all-prompts: Link {
+                alignment: center;
+                spacing-horizontal: 8px;
+                spacing-vertical: 8px;
+                for q in AppState.all-prompts: Suggestion {
                     text: q;
                     clicked => {
                         root.send(q);
@@ -1219,6 +1227,7 @@ export component MeetingsPage inherits HorizontalLayout {
     property <string> folder-text;
     property <string> rename-text;
     property <bool> confirm-delete;
+    property <bool> confirm-rewrite;
     property <bool> editing-notes;
     // Editing the AI notes (Notes tab), and the text being edited.
     property <bool> editing-ai;
@@ -1233,6 +1242,7 @@ export component MeetingsPage inherits HorizontalLayout {
         root.renaming = false;
         root.filing = false;
         root.confirm-delete = false;
+        root.confirm-rewrite = false;
         root.editing-notes = false;
         root.editing-ai = false;
         root.notes-edit = "";
@@ -1325,12 +1335,24 @@ export component MeetingsPage inherits HorizontalLayout {
                 spacing: 10px;
                 padding-top: 4px;
                 padding-bottom: 4px;
-                LineEdit {
+                title-ed := LineEdit {
+                    bare: true;
                     font-size: 22px;
                     text <=> root.rename-text;
                     accepted => {
                         AppState.rename-meeting(AppState.detail.id, root.rename-text);
                         root.renaming = false;
+                    }
+                }
+
+                // Typing goes to the title, not the Ask box or a note line:
+                // focus it once the More menu has closed and handed focus back.
+                Timer {
+                    interval: 80ms;
+                    running: true;
+                    triggered => {
+                        title-ed.focus();
+                        self.running = false;
                     }
                 }
 
@@ -1477,17 +1499,19 @@ export component MeetingsPage inherits HorizontalLayout {
                             AppState.copy-transcript(AppState.detail.id, root.timestamps);
                         }
                     }
-                    if !AppState.detail.busy && (root.tab == 2 || (root.tab == 0 && AppState.detail.has-notes)) && AppState.llm-ready: Sep { }
                     if !AppState.detail.busy && AppState.llm-ready && (AppState.detail.has-notes || root.tab != 0): Link {
                         text: AppState.detail.has-notes ? "Rewrite" : "Write notes";
                         vertical-alignment: center;
                         clicked => {
-                            AppState.write-notes(AppState.detail.id);
                             root.tab = 0;
+                            // Ask before replacing notes you changed yourself.
+                            if AppState.detail.has-notes && AppState.detail.notes-edited {
+                                root.confirm-rewrite = true;
+                            } else {
+                                AppState.write-notes(AppState.detail.id);
+                            }
                         }
                     }
-                    // A dot only between actions, not before the first one.
-                    if !AppState.detail.busy && (root.tab == 2 || (root.tab == 0 && AppState.detail.has-notes) || (AppState.llm-ready && (AppState.detail.has-notes || root.tab != 0))): Sep { }
                     Link {
                         text: "More";
                         vertical-alignment: center;
@@ -1504,11 +1528,16 @@ export component MeetingsPage inherits HorizontalLayout {
                 y: 120px;
                 width: 220px;
                 Rectangle {
+                    opacity: 0;
+                    init => {
+                        self.opacity = 1;
+                    }
+                    animate opacity { duration: 140ms; easing: ease-out; }
                     background: Theme.card;
                     border-radius: 10px;
                     border-width: 1px;
                     border-color: Theme.border;
-                    drop-shadow-color: #2b272222;
+                    drop-shadow-color: Theme.shadow;
                     drop-shadow-blur: 18px;
                     drop-shadow-offset-y: 6px;
                     VerticalLayout {
@@ -1567,6 +1596,37 @@ export component MeetingsPage inherits HorizontalLayout {
 
             Rule { }
 
+            if root.confirm-rewrite: HorizontalLayout {
+                padding-top: 12px;
+                spacing: 12px;
+                Text {
+                    text: "Rewrite these notes? Your edits to them will be replaced.";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Btn {
+                        text: "Keep mine";
+                        clicked => {
+                            root.confirm-rewrite = false;
+                        }
+                    }
+                }
+
+                Btn {
+                    text: "Rewrite";
+                    kind: 1;
+                    clicked => {
+                        root.confirm-rewrite = false;
+                        AppState.write-notes(AppState.detail.id);
+                    }
+                }
+            }
+
             if root.confirm-delete: HorizontalLayout {
                 padding-top: 12px;
                 spacing: 12px;
@@ -1577,10 +1637,13 @@ export component MeetingsPage inherits HorizontalLayout {
                     horizontal-stretch: 1;
                 }
 
-                Btn {
-                    text: "Keep";
-                    clicked => {
-                        root.confirm-delete = false;
+                VerticalLayout {
+                    alignment: center;
+                    Btn {
+                        text: "Keep";
+                        clicked => {
+                            root.confirm-delete = false;
+                        }
                     }
                 }
 
@@ -1595,379 +1658,396 @@ export component MeetingsPage inherits HorizontalLayout {
             }
 
             // ---- Notes / My notes / Transcript ----
-            if root.tab != 3: ScrollView {
+            if root.tab != 3: Rectangle {
                 vertical-stretch: 1;
-                VerticalLayout {
-                    alignment: start;
-                    padding-top: 18px;
-                    // Room under the last row: wrapped text measures a little short.
-                    padding-bottom: 60px;
-                    padding-right: 18px;
-                    spacing: 10px;
-
-                    // Notes
-                    if root.tab == 0 && AppState.detail.has-notes && root.editing-ai: NotesArea {
-                        min-height: 320px;
-                        text <=> root.ai-edit;
-                    }
-                    if root.tab == 0 && AppState.detail.has-notes && root.editing-ai: HorizontalLayout {
-                        spacing: 8px;
+                clip: true;
+                detail-sv := ScrollView {
+                    width: parent.width;
+                    height: parent.height;
+                    vertical-stretch: 1;
+                    VerticalLayout {
                         alignment: start;
-                        Btn {
-                            text: "Save";
-                            kind: 1;
-                            clicked => {
-                                AppState.save-notes(AppState.detail.id, root.ai-edit);
-                                root.editing-ai = false;
-                            }
-                        }
+                        padding-top: 18px;
+                        // Room under the last row: wrapped text measures a little short.
+                        padding-bottom: 60px;
+                        padding-right: 18px;
+                        spacing: 10px;
 
-                        Btn {
-                            text: "Cancel";
-                            clicked => {
-                                root.editing-ai = false;
-                            }
+                        // Notes
+                        if root.tab == 0 && AppState.detail.has-notes && root.editing-ai: NotesArea {
+                            min-height: 320px;
+                            text <=> root.ai-edit;
                         }
-                        Text {
-                            text: "## for a heading, - for a bullet, - [ ] for a task.";
-                            font-size: 12px;
-                            color: Theme.faint;
-                            vertical-alignment: center;
-                        }
-                    }
-                    if root.tab == 0 && AppState.detail.has-notes && !root.editing-ai: Markdown {
-                        lines: AppState.notes-lines;
-                        tickable: !AppState.detail.busy;
-                        editable: !AppState.detail.busy;
-                        key: AppState.detail.id;
-                        edit-line(line, text) => {
-                            AppState.edit-note-line(AppState.detail.id, false, line, text);
-                        }
-                        add-line(line, text) => {
-                            AppState.add-note-line(AppState.detail.id, false, line, text);
-                        }
-                        ticked(line) => {
-                            AppState.toggle-task(AppState.detail.id, line);
-                        }
-                    }
-                    if root.tab == 0 && AppState.detail.has-notes && !root.editing-ai && !AppState.detail.busy: HorizontalLayout {
-                        alignment: start;
-                        padding-top: 4px;
-                        spacing: 8px;
-                        Text {
-                            text: "Click any line to change it.";
-                            font-size: 12.5px;
-                            color: Theme.faint;
-                            vertical-alignment: center;
-                        }
-
-                        Link {
-                            text: "Edit all as text";
-                            font-size: 12.5px;
-                            vertical-alignment: center;
-                            clicked => {
-                                root.ai-edit = AppState.detail.notes;
-                                root.editing-ai = true;
-                            }
-                        }
-                    }
-                    if root.tab == 0 && AppState.detail.has-notes && !root.editing-ai && AppState.llm-ready && !AppState.detail.busy: HorizontalLayout {
-                        spacing: 8px;
-                        alignment: start;
-                        padding-top: 6px;
-                        Text {
-                            text: "Written with the template";
-                            font-size: 12.5px;
-                            color: Theme.muted;
-                            vertical-alignment: center;
-                        }
-
-                        ComboBox {
-                            model: AppState.templates;
-                            current-index <=> AppState.detail-template;
-                            selected => {
-                                AppState.set-template(AppState.detail.id, self.current-index);
-                            }
-                        }
-                    }
-                    if root.tab == 0 && !AppState.detail.has-notes && AppState.detail.busy: Serif {
-                        text: "Writing your notes…";
-                        font-italic: true;
-                        font-size: 16px;
-                        color: Theme.muted;
-                    }
-                    if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && AppState.llm-ready: EmptyState {
-                        title: "No notes yet";
-                        body: "A summary, decisions and next steps, built on your own notes.";
-                    }
-                    if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && AppState.llm-ready: HorizontalLayout {
-                        alignment: center;
-                        Btn {
-                            text: "Write notes";
-                            kind: 1;
-                            clicked => {
-                                AppState.write-notes(AppState.detail.id);
-                            }
-                        }
-                    }
-                    if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && AppState.llm-ready: HorizontalLayout {
-                        spacing: 8px;
-                        alignment: center;
-                        Text {
-                            text: "using";
-                            font-size: 12.5px;
-                            color: Theme.muted;
-                            vertical-alignment: center;
-                        }
-
-                        ComboBox {
-                            model: AppState.templates;
-                            current-index <=> AppState.detail-template;
-                            selected => {
-                                AppState.set-template(AppState.detail.id, self.current-index);
-                            }
-                        }
-                    }
-                    if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && !AppState.llm-ready: EmptyState {
-                        title: "Notes need an AI service";
-                        body: "Add an OpenRouter, OpenAI or Groq key, or use Ollama for free notes on this computer.";
-                    }
-                    if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && !AppState.llm-ready: HorizontalLayout {
-                        alignment: center;
-                        Btn {
-                            text: "Open Settings";
-                            kind: 2;
-                            clicked => {
-                                AppState.page = Page.settings;
-                            }
-                        }
-                    }
-                    if root.tab == 0 && AppState.detail.has-notes && AppState.detail.has-recording && !AppState.detail.busy: Text {
-                        text: AppState.detail.retranscribe-hint;
-                        font-size: 12px;
-                        color: Theme.faint;
-                        wrap: word-wrap;
-                        min-height: self.preferred-height + 14px;
-                        vertical-stretch: 0;
-                    }
-
-                    // My notes
-                    // No notes yet: a page to type on straight away.
-                    if root.tab == 1 && (root.editing-notes || AppState.my-notes-lines.length == 0): NotesArea {
-                        min-height: 240px;
-                        placeholder-text: "Type your notes here. ## for a heading, - for a bullet, - [ ] for a task. “Rewrite” weaves them into the meeting notes.";
-                        text <=> root.notes-edit;
-                    }
-                    if root.tab == 1 && (root.editing-notes || (AppState.my-notes-lines.length == 0 && root.notes-edit != "")): HorizontalLayout {
-                        spacing: 8px;
-                        alignment: start;
-                        Btn {
-                            text: "Save";
-                            kind: 1;
-                            clicked => {
-                                AppState.save-my-notes(AppState.detail.id, root.notes-edit);
-                                root.editing-notes = false;
-                            }
-                        }
-
-                        Btn {
-                            text: "Cancel";
-                            clicked => {
-                                root.notes-edit = "";
-                                root.editing-notes = false;
-                            }
-                        }
-                        Text {
-                            text: "## for a heading, - for a bullet, - [ ] for a task.";
-                            font-size: 12px;
-                            color: Theme.faint;
-                            vertical-alignment: center;
-                        }
-                    }
-                    if root.tab == 1 && !root.editing-notes && AppState.my-notes-lines.length > 0: Markdown {
-                        lines: AppState.my-notes-lines;
-                        editable: true;
-                        key: AppState.detail.id;
-                        edit-line(line, text) => {
-                            AppState.edit-note-line(AppState.detail.id, true, line, text);
-                        }
-                        add-line(line, text) => {
-                            AppState.add-note-line(AppState.detail.id, true, line, text);
-                        }
-                    }
-                    if root.tab == 1 && !root.editing-notes && AppState.my-notes-lines.length > 0: HorizontalLayout {
-                        alignment: start;
-                        padding-top: 4px;
-                        spacing: 8px;
-                        Text {
-                            text: "Click any line to change it.";
-                            font-size: 12.5px;
-                            color: Theme.faint;
-                            vertical-alignment: center;
-                        }
-
-                        Link {
-                            text: "Edit all as text";
-                            font-size: 12.5px;
-                            vertical-alignment: center;
-                            clicked => {
-                                root.notes-edit = AppState.detail.my-notes;
-                                root.editing-notes = true;
-                            }
-                        }
-                    }
-
-                    // Transcript
-                    if root.tab == 2: HorizontalLayout {
-                        spacing: 16px;
-                        LineEdit {
-                            placeholder-text: "Find in the transcript";
-                            font-size: 13.5px;
-                            text <=> AppState.transcript-search;
-                            edited => {
-                                AppState.meeting-search-changed();
-                            }
-                        }
-
-                        // Playing the recording: where we are, and Stop. In this
-                        // row so starting playback doesn't move the transcript.
-                        if AppState.detail.has-recording && !AppState.playing: HorizontalLayout {
-                            width: 170px;
+                        if root.tab == 0 && AppState.detail.has-notes && root.editing-ai: HorizontalLayout {
                             spacing: 8px;
-                            VerticalLayout {
-                                alignment: center;
-                                Path {
-                                    width: 8px;
-                                    height: 9px;
-                                    commands: "M 0 0 L 8 4.5 L 0 9 Z";
-                                    fill: Theme.accent;
-                                    viewbox-width: 8;
-                                    viewbox-height: 9;
-                                }
-                            }
-
-                            Link {
-                                text: "Play recording";
-                                font-size: 13px;
-                                vertical-alignment: center;
+                            alignment: start;
+                            Btn {
+                                text: "Save";
+                                kind: 1;
                                 clicked => {
-                                    AppState.play-from(AppState.detail.id, 0);
-                                }
-                            }
-                        }
-
-                        if AppState.playing: HorizontalLayout {
-                            width: 170px;
-                            spacing: 8px;
-                            VerticalLayout {
-                                alignment: center;
-                                Dot {
-                                    tint: Theme.accent;
-                                    size: 7px;
+                                    AppState.save-notes(AppState.detail.id, root.ai-edit);
+                                    root.editing-ai = false;
                                 }
                             }
 
+                            Btn {
+                                text: "Cancel";
+                                clicked => {
+                                    root.editing-ai = false;
+                                }
+                            }
                             Text {
-                                text: AppState.play-label;
-                                font-size: 13px;
-                                color: Theme.text;
+                                text: "## for a heading, - for a bullet, - [ ] for a task.";
+                                font-size: 12px;
+                                color: Theme.faint;
+                                vertical-alignment: center;
+                            }
+                        }
+                        if root.tab == 0 && AppState.detail.has-notes && !root.editing-ai: Markdown {
+                            lines: AppState.notes-lines;
+                            tickable: !AppState.detail.busy;
+                            editable: !AppState.detail.busy;
+                            key: AppState.detail.id;
+                            edit-line(line, text) => {
+                                AppState.edit-note-line(AppState.detail.id, false, line, text);
+                            }
+                            add-line(line, text) => {
+                                AppState.add-note-line(AppState.detail.id, false, line, text);
+                            }
+                            ticked(line) => {
+                                AppState.toggle-task(AppState.detail.id, line);
+                            }
+                        }
+                        if root.tab == 0 && AppState.detail.has-notes && !root.editing-ai && !AppState.detail.busy: HorizontalLayout {
+                            alignment: start;
+                            padding-top: 4px;
+                            spacing: 8px;
+                            Text {
+                                text: "Click any line to change it.";
+                                font-size: 12.5px;
+                                color: Theme.faint;
                                 vertical-alignment: center;
                             }
 
                             Link {
-                                text: "Stop";
-                                font-size: 13px;
+                                text: "Edit all as text";
+                                font-size: 12.5px;
                                 vertical-alignment: center;
                                 clicked => {
-                                    AppState.stop-playback();
+                                    root.ai-edit = AppState.detail.notes;
+                                    root.editing-ai = true;
+                                }
+                            }
+                        }
+                        if root.tab == 0 && AppState.detail.has-notes && !root.editing-ai && AppState.llm-ready && !AppState.detail.busy: HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            padding-top: 6px;
+                            Text {
+                                text: "Written with the template";
+                                font-size: 12.5px;
+                                color: Theme.muted;
+                                vertical-alignment: center;
+                            }
+
+                            ComboBox {
+                                popup-left: true;
+                                model: AppState.templates;
+                                current-index <=> AppState.detail-template;
+                                selected => {
+                                    AppState.set-template(AppState.detail.id, self.current-index);
+                                }
+                            }
+                        }
+                        if root.tab == 0 && !AppState.detail.has-notes && AppState.detail.busy: Serif {
+                            text: "Writing your notes…";
+                            font-italic: true;
+                            font-size: 16px;
+                            color: Theme.muted;
+                        }
+                        if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && AppState.llm-ready: EmptyState {
+                            title: "No notes yet";
+                            body: "A summary, decisions and next steps, built on your own notes.";
+                        }
+                        if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && AppState.llm-ready: HorizontalLayout {
+                            alignment: center;
+                            Btn {
+                                text: "Write notes";
+                                kind: 1;
+                                clicked => {
+                                    AppState.write-notes(AppState.detail.id);
+                                }
+                            }
+                        }
+                        if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && AppState.llm-ready: HorizontalLayout {
+                            spacing: 8px;
+                            alignment: center;
+                            Text {
+                                text: "using";
+                                font-size: 12.5px;
+                                color: Theme.muted;
+                                vertical-alignment: center;
+                            }
+
+                            ComboBox {
+                                popup-left: true;
+                                model: AppState.templates;
+                                current-index <=> AppState.detail-template;
+                                selected => {
+                                    AppState.set-template(AppState.detail.id, self.current-index);
+                                }
+                            }
+                        }
+                        if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && !AppState.llm-ready: EmptyState {
+                            title: "Notes need an AI service";
+                            body: "Add an OpenRouter, OpenAI or Groq key, or use Ollama for free notes on this computer.";
+                        }
+                        if root.tab == 0 && !AppState.detail.has-notes && !AppState.detail.busy && !AppState.llm-ready: HorizontalLayout {
+                            alignment: center;
+                            Btn {
+                                text: "Open Settings";
+                                kind: 2;
+                                clicked => {
+                                    AppState.page = Page.settings;
+                                }
+                            }
+                        }
+                        if root.tab == 0 && AppState.detail.has-notes && AppState.detail.has-recording && !AppState.detail.busy: Text {
+                            text: AppState.detail.retranscribe-hint;
+                            font-size: 12px;
+                            color: Theme.faint;
+                            wrap: word-wrap;
+                            min-height: self.preferred-height + 14px;
+                            vertical-stretch: 0;
+                        }
+
+                        // My notes
+                        // No notes yet: a page to type on straight away.
+                        if root.tab == 1 && (root.editing-notes || AppState.my-notes-lines.length == 0): NotesArea {
+                            min-height: 240px;
+                            placeholder-text: "Type your notes here. ## for a heading, - for a bullet, - [ ] for a task. “Rewrite” weaves them into the meeting notes.";
+                            text <=> root.notes-edit;
+                        }
+                        if root.tab == 1 && (root.editing-notes || (AppState.my-notes-lines.length == 0 && root.notes-edit != "")): HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Btn {
+                                text: "Save";
+                                kind: 1;
+                                clicked => {
+                                    AppState.save-my-notes(AppState.detail.id, root.notes-edit);
+                                    root.editing-notes = false;
+                                }
+                            }
+
+                            Btn {
+                                text: "Cancel";
+                                clicked => {
+                                    root.notes-edit = "";
+                                    root.editing-notes = false;
+                                }
+                            }
+                            Text {
+                                text: "## for a heading, - for a bullet, - [ ] for a task.";
+                                font-size: 12px;
+                                color: Theme.faint;
+                                vertical-alignment: center;
+                            }
+                        }
+                        if root.tab == 1 && !root.editing-notes && AppState.my-notes-lines.length > 0: Markdown {
+                            lines: AppState.my-notes-lines;
+                            editable: true;
+                            key: AppState.detail.id;
+                            edit-line(line, text) => {
+                                AppState.edit-note-line(AppState.detail.id, true, line, text);
+                            }
+                            add-line(line, text) => {
+                                AppState.add-note-line(AppState.detail.id, true, line, text);
+                            }
+                        }
+                        if root.tab == 1 && !root.editing-notes && AppState.my-notes-lines.length > 0: HorizontalLayout {
+                            alignment: start;
+                            padding-top: 4px;
+                            spacing: 8px;
+                            Text {
+                                text: "Click any line to change it.";
+                                font-size: 12.5px;
+                                color: Theme.faint;
+                                vertical-alignment: center;
+                            }
+
+                            Link {
+                                text: "Edit all as text";
+                                font-size: 12.5px;
+                                vertical-alignment: center;
+                                clicked => {
+                                    root.notes-edit = AppState.detail.my-notes;
+                                    root.editing-notes = true;
                                 }
                             }
                         }
 
-                        VerticalLayout {
-                            alignment: center;
-                            // The toggle's label stretches; keep it from eating the search box.
-                            horizontal-stretch: 0;
-                            width: 150px;
-                            Toggle {
-                                text: "Show times";
-                                checked <=> root.timestamps;
+                        // Transcript
+                        if root.tab == 2: HorizontalLayout {
+                            spacing: 16px;
+                            LineEdit {
+                                search: true;
+                                placeholder-text: "Find in the transcript";
+                                font-size: 13.5px;
+                                text <=> AppState.transcript-search;
+                                edited => {
+                                    AppState.meeting-search-changed();
+                                }
+                            }
+
+                            // Playing the recording: where we are, and Stop. In this
+                            // row so starting playback doesn't move the transcript.
+                            if AppState.detail.has-recording && !AppState.playing: HorizontalLayout {
+                                width: 170px;
+                                spacing: 8px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Path {
+                                        width: 8px;
+                                        height: 9px;
+                                        commands: "M 0 0 L 8 4.5 L 0 9 Z";
+                                        fill: Theme.accent;
+                                        viewbox-width: 8;
+                                        viewbox-height: 9;
+                                    }
+                                }
+
+                                Link {
+                                    text: "Play recording";
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                    clicked => {
+                                        AppState.play-from(AppState.detail.id, 0);
+                                    }
+                                }
+                            }
+
+                            if AppState.playing: HorizontalLayout {
+                                width: 170px;
+                                spacing: 8px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Dot {
+                                        tint: Theme.accent;
+                                        size: 7px;
+                                    }
+                                }
+
+                                Text {
+                                    text: AppState.play-label;
+                                    font-size: 13px;
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                }
+
+                                Link {
+                                    text: "Stop";
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                    clicked => {
+                                        AppState.stop-playback();
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                // The toggle's label stretches; keep it from eating the search box.
+                                horizontal-stretch: 0;
+                                width: 150px;
+                                Toggle {
+                                    text: "Show times";
+                                    checked <=> root.timestamps;
+                                }
                             }
                         }
-                    }
-                    if root.tab == 2 && AppState.transcript.length == 0 && AppState.transcript-search != "": EmptyState {
-                        title: "Nothing matches";
-                        body: "No line in this transcript has “" + AppState.transcript-search + "”.";
-                    }
-                    if root.tab == 2 && AppState.transcript.length == 0 && AppState.transcript-search == "": EmptyState {
-                        title: "No speech found";
-                        body: "Try Re-transcribe (under More) with a larger model, or check your microphone.";
-                    }
-                    // Who spoke: click a name to rename them ("Them" → "Priya").
-                    if root.tab == 2 && AppState.speakers.length > 0: HorizontalLayout {
-                        min-height: 40px;
-                        spacing: 8px;
-                        alignment: start;
-                        padding-bottom: 4px;
-                        Text {
-                            text: "Speakers";
-                            font-size: 12px;
-                            color: Theme.muted;
-                            vertical-alignment: center;
-                            height: 34px;
+                        if root.tab == 2 && AppState.transcript.length == 0 && AppState.transcript-search != "": EmptyState {
+                            title: "Nothing matches";
+                            body: "No line in this transcript has “" + AppState.transcript-search + "”.";
+                        }
+                        if root.tab == 2 && AppState.transcript.length == 0 && AppState.transcript-search == "": EmptyState {
+                            title: "No speech found";
+                            body: "Try Re-transcribe (under More) with a larger model, or check your microphone.";
+                        }
+                        // Who spoke: click a name to rename them ("Them" → "Priya").
+                        if root.tab == 2 && AppState.speakers.length > 0: HorizontalLayout {
+                            min-height: 40px;
+                            spacing: 8px;
+                            alignment: start;
+                            padding-bottom: 4px;
+                            Text {
+                                text: "Speakers";
+                                font-size: 12px;
+                                color: Theme.muted;
+                                vertical-alignment: center;
+                                height: 34px;
+                            }
+
+                            for sp in AppState.speakers: SpeakerChip {
+                                label: sp.label;
+                                name: sp.name;
+                                me: sp.me;
+                                editing: root.naming-speaker == sp.label;
+                                open-editor => {
+                                    root.naming-speaker = sp.label;
+                                }
+                                close-editor => {
+                                    root.naming-speaker = "";
+                                }
+                                rename(label, name) => {
+                                    AppState.rename-speaker(AppState.detail.id, label, name);
+                                }
+                            }
                         }
 
-                        for sp in AppState.speakers: SpeakerChip {
-                            label: sp.label;
-                            name: sp.name;
-                            me: sp.me;
-                            editing: root.naming-speaker == sp.label;
-                            open-editor => {
-                                root.naming-speaker = sp.label;
+                        // One click for someone who was invited (not for "Me").
+                        if root.tab == 2 && root.naming-speaker != "" && root.naming-speaker != "Me" && AppState.attendee-names.length > 0: HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+                            padding-bottom: 6px;
+                            Text {
+                                text: "Or pick";
+                                font-size: 12.5px;
+                                color: Theme.faint;
                             }
-                            close-editor => {
-                                root.naming-speaker = "";
+
+                            for s in AppState.attendee-names: Link {
+                                text: s;
+                                font-size: 12.5px;
+                                clicked => {
+                                    AppState.rename-speaker(AppState.detail.id, root.naming-speaker, s);
+                                    root.naming-speaker = "";
+                                }
                             }
-                            rename(label, name) => {
-                                AppState.rename-speaker(AppState.detail.id, label, name);
+                        }
+
+                        if root.tab == 2: VerticalLayout {
+                            spacing: 0px;
+                            padding-bottom: 28px;
+                            for s in AppState.transcript: TranscriptLine {
+                                seg: s;
+                                timestamps: root.timestamps;
+                                playable: AppState.detail.has-recording;
+                                play-at: AppState.playing ? AppState.play-at : -1;
+                                play(at) => {
+                                    AppState.play-from(AppState.detail.id, at);
+                                }
                             }
                         }
                     }
-
-                    // One click for someone who was invited (not for "Me").
-                    if root.tab == 2 && root.naming-speaker != "" && root.naming-speaker != "Me" && AppState.attendee-names.length > 0: HorizontalLayout {
-                        spacing: 12px;
-                        alignment: start;
-                        padding-bottom: 6px;
-                        Text {
-                            text: "Or pick";
-                            font-size: 12.5px;
-                            color: Theme.faint;
-                        }
-
-                        for s in AppState.attendee-names: Link {
-                            text: s;
-                            font-size: 12.5px;
-                            clicked => {
-                                AppState.rename-speaker(AppState.detail.id, root.naming-speaker, s);
-                                root.naming-speaker = "";
-                            }
-                        }
-                    }
-
-                    if root.tab == 2: VerticalLayout {
-                        spacing: 0px;
-                        padding-bottom: 28px;
-                        for s in AppState.transcript: TranscriptLine {
-                            seg: s;
-                            timestamps: root.timestamps;
-                            playable: AppState.detail.has-recording;
-                            play-at: AppState.playing ? AppState.play-at : -1;
-                            play(at) => {
-                                AppState.play-from(AppState.detail.id, at);
-                            }
-                        }
-                    }
+                }
+                // Text fades out under the tabs instead of being cut off.
+                if detail-sv.content-y < 0: Rectangle {
+                    x: 0;
+                    y: 0;
+                    width: parent.width - 16px;
+                    height: 22px;
+                    background: @linear-gradient(180deg, Theme.bg 0%, Theme.bg.transparentize(100%) 100%);
                 }
             }
 
@@ -1981,6 +2061,7 @@ export component MeetingsPage inherits HorizontalLayout {
                 VerticalLayout {
                     spacing: 8px;
                     padding-top: 18px;
+                    padding-right: 18px;
                     alignment: start;
                     if !AppState.detail.has-chat && !AppState.detail.asking: EmptyState {
                         title: "Nothing asked yet";
@@ -2016,12 +2097,27 @@ export component MeetingsPage inherits HorizontalLayout {
                             vertical-alignment: center;
                         }
                     }
-                    if !AppState.detail.asking: FlexboxLayout {
+                    // Before the first question: one per line under the empty state.
+                    if !AppState.detail.asking && !AppState.detail.has-chat: VerticalLayout {
+                        padding-top: 6px;
+                        spacing: 8px;
+                        for q in AppState.quick-prompts: HorizontalLayout {
+                            alignment: center;
+                            Suggestion {
+                                text: q;
+                                clicked => {
+                                    root.send-question(q);
+                                }
+                            }
+                        }
+                    }
+                    // After answers: follow-ups in a row, from the left like the chat.
+                    if !AppState.detail.asking && AppState.detail.has-chat: FlexboxLayout {
                         flex-wrap: wrap;
-                        alignment: center;
-                        spacing-horizontal: 16px;
-                        spacing-vertical: 4px;
-                        for q in AppState.quick-prompts: Link {
+                        alignment: start;
+                        spacing-horizontal: 8px;
+                        spacing-vertical: 8px;
+                        for q in AppState.quick-prompts: Suggestion {
                             text: q;
                             clicked => {
                                 root.send-question(q);

@@ -20,26 +20,50 @@ export global Theme {
     out property <string> sans: "Inter";
     out property <string> serif: "Newsreader 16pt 16pt";
 
-    out property <color> bg: #f7f4ee;
-    out property <color> sidebar: #f7f4ee;
-    out property <color> card: #fdfbf7;
-    out property <color> card-hi: #f1ece3;
-    out property <color> field: #fdfbf7;
-    out property <color> border: #e2dbcf;
-    out property <color> border-soft: #e7e1d6;
-    out property <color> hover: #efe9de;
-    out property <color> ink: #2b2722;
-    out property <color> text: #2b2722;
-    out property <color> muted: #857c70;
-    out property <color> faint: #ada293;
-    out property <color> accent: #3f6b4f;
-    out property <color> accent-deep: #2c5039;
-    out property <color> accent-2: #4d6f84;
-    out property <color> red: #b5523b;
-    out property <color> green: #3f7d55;
-    out property <color> amber: #9a6a1c;
+    /// Dark colours. The app sets it from Settings › Appearance (or Windows).
+    in-out property <bool> dark: false;
+
+    // Light: warm cream paper and brown-black ink. Dark: warm charcoal with
+    // cream text, the same sage accent lifted so it reads on the dark.
+    out property <color> bg: self.dark ? #1c1a17 : #f7f4ee;
+    out property <color> sidebar: self.dark ? #181614 : #f2eee6;
+    out property <color> card: self.dark ? #25221e : #fdfbf7;
+    out property <color> card-hi: self.dark ? #2e2a25 : #efe9de;
+    out property <color> field: self.dark ? #211e1a : #fffdf9;
+    out property <color> border: self.dark ? #3d3831 : #e2dbcf;
+    out property <color> border-soft: self.dark ? #312d27 : #e9e3d8;
+    /// Edges of form controls (fields, dropdowns, outlined buttons).
+    out property <color> line: self.dark ? #48423a : #d8d0c2;
+    out property <color> hover: self.dark ? #2c2823 : #ece6da;
+    out property <color> ink: self.dark ? #efe9df : #2b2722;
+    /// The primary button while hovered.
+    out property <color> ink-hover: self.dark ? #ffffff : #45403a;
+    out property <color> text: self.dark ? #ece6dc : #2b2722;
+    out property <color> muted: self.dark ? #a69d90 : #7d7468;
+    out property <color> faint: self.dark ? #7a7166 : #a99e8f;
+    out property <color> accent: self.dark ? #8cc09c : #3f6b4f;
+    out property <color> accent-deep: self.dark ? #a8d6b6 : #2c5039;
+    /// Text on a filled accent (the "On" side of a switch, a ticked box).
+    out property <color> on-accent: self.dark ? #14201a : #ffffff;
+    out property <color> accent-2: self.dark ? #8fb3c8 : #4d6f84;
+    out property <color> red: self.dark ? #e3846c : #b5523b;
+    out property <color> green: self.dark ? #82c296 : #3f7d55;
+    out property <color> amber: self.dark ? #dcae5c : #9a6a1c;
+    /// The recording button and its text.
+    out property <color> rec: self.dark ? #e08670 : #d9735c;
+    out property <color> rec-soft: self.dark ? #3a2620 : #f6e6df;
+    out property <color> rec-text: self.dark ? #f0b2a2 : #8f3a27;
+    out property <color> shadow: self.dark ? #00000066 : #2b272222;
+    /// Focus ring around a field or button.
+    out property <color> focus: self.accent.with-alpha(self.dark ? 0.35 : 0.22);
     /// Widest the reading column gets on big windows.
     out property <length> column: 660px; // one width for every page
+    /// Corner radius of fields, dropdowns and small buttons.
+    out property <length> radius: 8px;
+    /// Height of fields, dropdowns and buttons.
+    out property <length> control: 34px;
+    /// Standard duration for hover and state changes.
+    out property <duration> quick: 140ms;
 
     public pure function soft(c: color) -> color {
         return c.with-alpha(0.10);
@@ -111,7 +135,7 @@ export component Card inherits Rectangle {
 
     HorizontalLayout {
         padding-top: root.pad;
-        padding-bottom: root.boxed ? root.pad : 6px;
+        padding-bottom: root.boxed ? root.pad : 14px;
         padding-left: root.boxed ? root.pad : 0px;
         padding-right: root.boxed ? root.pad : 0px;
         spacing: 24px;
@@ -233,7 +257,8 @@ export component CardTitle inherits VerticalLayout {
 // Buttons, tones, chips, switches
 // ---------------------------------------------------------------------------
 
-/// kind: 0 quiet (sage text), 1 primary (ink pill), 2 secondary (outlined pill), 3 danger.
+/// kind: 0 soft (tinted, sage text), 1 primary (ink pill), 2 secondary
+/// (outlined pill), 3 danger. Every kind darkens a little while pressed.
 export component Btn inherits Rectangle {
     in property <string> text;
     in property <int> kind: 0;
@@ -243,30 +268,39 @@ export component Btn inherits Rectangle {
     property <bool> solid: root.kind == 1 || root.kind == 3;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    min-height: root.kind == 0 ? 26px : 32px;
-    max-height: self.min-height;
-    border-radius: self.height / 2;
-    border-width: root.kind == 2 ? 1px : 0px;
-    border-color: ta.has-hover ? Theme.ink : #cfc6b7;
-    background: root.kind == 1 ? (ta.has-hover ? #45403a : Theme.ink)
-        : root.kind == 3 ? (ta.has-hover ? Theme.red.darker(0.1) : Theme.red)
-        : root.kind == 2 ? (ta.has-hover ? Theme.card : transparent)
-        : transparent;
+    // Fills its row and centres itself, so it lines up with text and fields.
+    property <length> box-height: root.kind == 0 ? 30px : 34px;
+    min-height: root.box-height;
     opacity: root.enabled ? 1 : 0.4;
-    animate background, border-color { duration: 100ms; }
+
+    Rectangle {
+        y: (root.height - self.height) / 2;
+        height: root.box-height;
+        border-radius: root.kind == 0 ? Theme.radius : self.height / 2;
+        border-width: root.kind == 2 ? 1px : 0px;
+        border-color: ta.has-hover ? Theme.ink : Theme.line;
+        background: root.kind == 1 ? (ta.pressed ? Theme.ink.mix(Theme.bg, 0.8) : ta.has-hover ? Theme.ink-hover : Theme.ink)
+        : root.kind == 3 ? (ta.pressed ? Theme.red.darker(0.2) : ta.has-hover ? Theme.red.darker(0.1) : Theme.red)
+        : root.kind == 2 ? (ta.pressed ? Theme.hover : ta.has-hover ? Theme.card : transparent)
+        : Theme.accent.with-alpha(ta.pressed ? 0.2 : ta.has-hover ? 0.14 : 0.08);
+        animate background, border-color { duration: Theme.quick; }
+    }
 
     HorizontalLayout {
-        padding-left: root.kind == 0 ? 2px : 16px;
+        padding-left: root.kind == 0 ? 11px : 18px;
         padding-right: self.padding-left;
+        // The font sits a touch low when centred by its line box; lift it.
+        padding-bottom: 2px;
         Text {
             text: root.text;
             color: root.solid ? Theme.bg
                 : root.kind == 2 ? Theme.text
                 : (ta.has-hover ? Theme.accent-deep : Theme.accent);
             font-size: 13px;
-            font-weight: root.kind == 0 ? 400 : 500;
+            font-weight: 500;
             vertical-alignment: center;
             horizontal-alignment: center;
+            animate color { duration: Theme.quick; }
         }
     }
 
@@ -307,14 +341,18 @@ export component Pill inherits Rectangle {
         font-weight: root.selected ? 500 : 400;
         color: root.selected || ta.has-hover ? Theme.text : Theme.muted;
         vertical-alignment: center;
+        animate color { duration: Theme.quick; }
     }
 
     Rectangle {
-        x: 0;
         y: root.height - 3px;
-        width: root.width;
-        height: 1.5px;
-        background: root.selected ? Theme.ink : transparent;
+        height: 2px;
+        border-radius: 1px;
+        background: Theme.ink;
+        // Grows out from the middle when picked.
+        width: root.selected ? root.width : 0px;
+        x: (root.width - self.width) / 2;
+        animate width { duration: 200ms; easing: ease-out; }
     }
 
     ta := TouchArea {
@@ -349,7 +387,7 @@ export component Toggle inherits HorizontalLayout {
             width: 30px;
             height: 18px;
             border-radius: 9px;
-            background: root.checked ? Theme.accent : #d9d1c3;
+            background: root.checked ? Theme.accent : Theme.line;
             opacity: root.enabled ? 1 : 0.45;
             animate background { duration: 120ms; }
             Rectangle {
@@ -358,7 +396,7 @@ export component Toggle inherits HorizontalLayout {
                 y: 2px;
                 x: root.checked ? 14px : 2px;
                 border-radius: 7px;
-                background: white;
+                background: #ffffff;
                 animate x { duration: 120ms; easing: ease-out; }
             }
 
@@ -405,18 +443,31 @@ export component Kbd inherits Rectangle {
     in property <string> text;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: 5px;
+    min-height: 26px;
+    min-width: 26px;
+    border-radius: 6px;
     background: Theme.card;
-    border-color: #ddd5c7;
+    border-color: Theme.line;
     border-width: 1px;
+    // A deeper edge along the bottom, like a key.
+    Rectangle {
+        x: 1px;
+        y: root.height - 3px;
+        width: root.width - 2px;
+        height: 2px;
+        border-radius: 1px;
+        background: Theme.line.with-alpha(0.6);
+    }
+
     HorizontalLayout {
-        padding-left: 7px;
-        padding-right: 7px;
-        padding-top: 1px;
-        padding-bottom: 1px;
+        padding-left: 9px;
+        padding-right: 9px;
+        padding-top: 0px;
+        padding-bottom: 3px;
         Text {
             text: root.text;
-            font-size: 12px;
+            horizontal-alignment: center;
+            font-size: 12.5px;
             font-weight: 500;
             color: Theme.text;
             vertical-alignment: center;
@@ -424,12 +475,83 @@ export component Kbd inherits Rectangle {
     }
 }
 
-/// Clickable sage text.
-export component Link inherits Text {
+/// A small action button with sage text.
+/// kind 0: soft (a light sage tint, for actions that stand on their own),
+/// kind 1: ghost (no fill until hovered, for actions repeated on every row),
+/// kind 2: plain (inline text inside a sentence, no box).
+export component Link inherits TouchArea {
+    in property <string> text;
+    in property <int> kind: 0;
+    in property <length> font-size: 13px;
+    in property <int> font-weight: 500;
+    in property <color> color: root.has-hover ? Theme.accent-deep : Theme.accent;
+    // Accepted for the old text-link API; the label is always centred.
+    in property <TextVerticalAlignment> vertical-alignment: center;
+    in property <TextHorizontalAlignment> horizontal-alignment: left;
+    out property <bool> hovered: root.has-hover;
+
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    min-height: root.kind == 2 ? 0px : 28px;
+    mouse-cursor: pointer;
+
+    Rectangle {
+        x: 0;
+        height: root.kind == 2 ? root.height : min(root.height, 28px);
+        y: (root.height - self.height) / 2;
+        width: root.width;
+        border-radius: 7px;
+        background: root.kind == 2 ? transparent
+            : root.kind == 1 ? (root.pressed ? Theme.accent.with-alpha(0.16) : root.has-hover ? Theme.accent.with-alpha(0.09) : transparent)
+            : Theme.accent.with-alpha(root.pressed ? 0.2 : root.has-hover ? 0.14 : 0.08);
+        animate background { duration: Theme.quick; }
+    }
+
+    HorizontalLayout {
+        padding-left: root.kind == 2 ? 0px : 10px;
+        padding-right: self.padding-left;
+        padding-bottom: root.kind == 2 ? 0px : 2px;
+        Text {
+            text: root.text;
+            font-size: root.font-size;
+            font-weight: root.kind == 2 ? 400 : root.font-weight;
+            color: root.color;
+            vertical-alignment: center;
+            animate color { duration: Theme.quick; }
+        }
+    }
+}
+
+/// A suggested question: a rounded chip that fills in when hovered.
+export component Suggestion inherits Rectangle {
+    in property <string> text;
     callback clicked;
-    out property <bool> hovered: ta.has-hover;
-    color: ta.has-hover ? Theme.accent-deep : Theme.accent;
-    font-size: 13px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    min-height: 32px;
+    Rectangle {
+        y: (root.height - self.height) / 2;
+        height: 32px;
+        border-radius: 16px;
+        background: ta.pressed ? Theme.hover : ta.has-hover ? Theme.card : Theme.field;
+        border-width: 1px;
+        border-color: ta.has-hover ? Theme.accent.with-alpha(0.6) : Theme.border;
+        animate background, border-color { duration: Theme.quick; }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 7px;
+        padding-bottom: 2px;
+        Text {
+            text: root.text;
+            font-size: 13px;
+            color: ta.has-hover ? Theme.accent-deep : Theme.text;
+            vertical-alignment: center;
+            animate color { duration: Theme.quick; }
+        }
+    }
+
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -462,12 +584,17 @@ export component EmptyState inherits VerticalLayout {
         horizontal-alignment: center;
     }
 
-    Text {
-        text: root.body;
-        font-size: 13px;
-        color: Theme.muted;
-        horizontal-alignment: center;
-        wrap: word-wrap;
+    // A readable measure, centred, instead of one long line across the pane.
+    HorizontalLayout {
+        alignment: center;
+        Text {
+            text: root.body;
+            font-size: 13px;
+            color: Theme.muted;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            max-width: 480px;
+        }
     }
 }
 
@@ -568,7 +695,7 @@ export component Orb inherits Rectangle {
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
         border-radius: root.core / 2;
-        background: ta.has-hover && root.state == 0 ? #45403a : root.tint;
+        background: ta.has-hover && root.state == 0 ? Theme.ink-hover : root.tint;
         animate background { duration: 120ms; }
     }
 
@@ -608,12 +735,13 @@ export component NavItem inherits Rectangle {
 
     height: 34px;
 
-    // The page you're on gets a soft pill.
+    // Hover only: the page you're on gets the sidebar's sliding pill.
     Rectangle {
         x: -10px;
         width: root.width + 20px;
         border-radius: 8px;
-        background: root.selected ? Theme.hover : (ta.has-hover ? Theme.hover.with-alpha(0.5) : transparent);
+        background: !root.selected && ta.has-hover ? Theme.hover.with-alpha(0.5) : transparent;
+        animate background { duration: Theme.quick; }
     }
 
     if root.icon != "": Path {
@@ -625,6 +753,7 @@ export component NavItem inherits Rectangle {
         viewbox-height: 24;
         commands: root.icon;
         stroke: root.selected || ta.has-hover ? Theme.ink : Theme.muted;
+        animate stroke { duration: Theme.quick; }
         stroke-width: 1.6px;
         fill: transparent;
     }
@@ -636,6 +765,7 @@ export component NavItem inherits Rectangle {
         font-size: 14px;
         font-weight: root.selected ? 500 : 400;
         color: root.selected || ta.has-hover ? Theme.ink : Theme.muted;
+        animate color { duration: Theme.quick; }
     }
 
     if root.badge: Dot {
@@ -649,6 +779,110 @@ export component NavItem inherits Rectangle {
         mouse-cursor: pointer;
         clicked => {
             root.clicked();
+        }
+    }
+}
+
+/// Picks one of a few options: a soft track with the chosen one raised.
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current;
+    callback picked(int);
+
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    min-height: 38px;
+    border-radius: 10px;
+    background: Theme.card-hi;
+    border-width: 1px;
+    border-color: Theme.border-soft;
+
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for name[i] in root.options: segment := Rectangle {
+            property <bool> on: i == root.current;
+            border-radius: 7px;
+            background: self.on ? Theme.card : (seg.has-hover ? Theme.hover : transparent);
+            border-width: self.on ? 1px : 0px;
+            border-color: Theme.border;
+            drop-shadow-color: self.on ? Theme.shadow.with-alpha(0.12) : transparent;
+            drop-shadow-blur: 3px;
+            drop-shadow-offset-y: 1px;
+            animate background, drop-shadow-color { duration: Theme.quick; }
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-bottom: 2px;
+                Text {
+                    text: name;
+                    font-size: 13.5px;
+                    font-weight: segment.on ? 500 : 400;
+                    color: segment.on ? Theme.text : (seg.has-hover ? Theme.text : Theme.muted);
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                    animate color { duration: Theme.quick; }
+                }
+            }
+
+            seg := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.picked(i);
+                }
+            }
+        }
+    }
+}
+
+/// An explanation set apart from the text around it: a tinted panel with a
+/// small mark on the left.
+export component Hint inherits Rectangle {
+    in property <string> text;
+    in property <string> detail;
+    border-radius: 10px;
+    background: Theme.accent.with-alpha(0.07);
+    border-width: 1px;
+    border-color: Theme.accent.with-alpha(0.16);
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 11px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 2px;
+            Path {
+                width: 15px;
+                height: 15px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M12 3 l1.9 5.6 5.6 1.9 -5.6 1.9 -1.9 5.6 -1.9 -5.6 -5.6 -1.9 5.6 -1.9 Z";
+                stroke: Theme.accent;
+                stroke-width: 1.8px;
+                fill: transparent;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.text;
+                font-size: 13.5px;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+
+            if root.detail != "": Text {
+                text: root.detail;
+                font-size: 12.5px;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
         }
     }
 }

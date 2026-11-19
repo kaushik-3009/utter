@@ -3,7 +3,7 @@
 // meetings, API keys, the app.
 
 import { ScrollView } from "std-widgets.slint";
-import { Theme, Card, Column, PageHeader, Muted, Btn, Kbd, Link, Toggle, Serif } from "theme.slint";
+import { Theme, Card, Column, PageHeader, Muted, Btn, Kbd, Link, Toggle, Serif, Pill } from "theme.slint";
 import { LineEdit, ComboBox, Slider, KeyCaps, NotesArea } from "controls.slint";
 import { AppState, Prefs, ShortcutRow } from "state.slint";
 
@@ -12,7 +12,7 @@ component Line inherits HorizontalLayout {
     in property <string> label;
     in property <bool> dim;
     spacing: 16px;
-    min-height: 34px;
+    min-height: 38px;
     Text {
         text: root.label;
         font-size: 14px;
@@ -93,6 +93,7 @@ component ShortcutLine inherits VerticalLayout {
             }
 
             Link {
+                kind: 1;
                 text: "Cancel";
                 color: Theme.muted;
                 vertical-alignment: center;
@@ -141,24 +142,17 @@ component KeyLine inherits Line {
         }
     }
 
-    Rectangle {
-        width: 64px;
+    // A fixed slot, so the key boxes line up whatever sits beside them.
+    HorizontalLayout {
+        width: 80px;
+        alignment: end;
         if root.value == "" && root.url != "": Link {
-            x: 0;
-            width: parent.width;
-            horizontal-alignment: right;
-            height: parent.height;
             text: "Get one";
-            vertical-alignment: center;
             clicked => {
                 AppState.open-url("https://" + root.url);
             }
         }
         if root.value != "": Text {
-            x: 0;
-            width: parent.width;
-            horizontal-alignment: right;
-            height: parent.height;
             text: "Saved";
             font-size: 12.5px;
             color: Theme.green;
@@ -175,14 +169,16 @@ export component SettingsPage inherits Rectangle {
     property <bool> adding-rule;
     property <bool> adding-snippet;
 
-    // Scrolls so section `i` (0 Shortcuts … 5 App) is near the top,
-    // never past the end: the last card can't reach the top.
-    // The section at the top of the view.
-    property <length> top: -sv.content-y + 160px;
-    property <int> current: top >= sec-app.y ? 5 : top >= sec-keys.y ? 4 : top >= sec-meetings.y ? 3 : top >= sec-words.y ? 2 : top >= sec-dictation.y ? 1 : 0;
+    // The section at the top of the view, just under the pinned links. At
+    // the very bottom the last section wins: it can never scroll up that far.
+    property <length> top: -sv.content-y + 90px;
+    property <bool> at-end: sv.content-y <= sv.visible-height - sv.content-height + 2px;
+    property <int> current: at-end ? 5 : top >= sec-app.y ? 5 : top >= sec-keys.y ? 4 : top >= sec-meetings.y ? 3 : top >= sec-words.y ? 2 : top >= sec-dictation.y ? 1 : 0;
 
+    // Scrolls so section `i` (0 Shortcuts … 5 App, 6 Per app) is near the top,
+    // never past the end: the last card can't reach the top.
     function jump(i: int) {
-        sv.content-y = max(min(0px, sv.visible-height - sv.content-height), -(i == 0 ? sec-shortcuts.y : i == 1 ? sec-dictation.y : i == 2 ? sec-words.y : i == 3 ? sec-meetings.y : i == 4 ? sec-keys.y : sec-app.y) + 56px);
+        sv.content-y = max(min(0px, sv.visible-height - sv.content-height), -(i == 0 ? sec-shortcuts.y : i == 1 ? sec-dictation.y : i == 2 ? sec-words.y : i == 3 ? sec-meetings.y : i == 4 ? sec-keys.y : i == 6 ? sec-perapp.y : sec-app.y) + 56px);
     }
 
     // Another page asked to open at a section: scroll there once laid out.
@@ -207,12 +203,11 @@ export component SettingsPage inherits Rectangle {
             // Jump to a section: the page is long.
             jumps := FlexboxLayout {
                 flex-wrap: wrap;
-                spacing-horizontal: 18px;
+                spacing-horizontal: 22px;
                 spacing-vertical: 4px;
                 padding-bottom: 8px;
-                for name[i] in ["Shortcuts", "Dictation", "Your words", "Meetings", "API keys", "App"]: Link {
+                for name[i] in ["Shortcuts", "Dictation", "Your words", "Meetings", "API keys", "App"]: Pill {
                     text: name;
-                    font-size: 13.5px;
                     clicked => {
                         root.jump(i);
                     }
@@ -223,7 +218,7 @@ export component SettingsPage inherits Rectangle {
             sec-shortcuts := Card {
                 title: "Shortcuts";
                 subtitle: "Work in every app, even with the window closed. Click one to change it.";
-                gap: 4px;
+                gap: 10px;
 
                 for s[i] in AppState.shortcuts: ShortcutLine {
                     index: i;
@@ -251,7 +246,7 @@ export component SettingsPage inherits Rectangle {
             sec-dictation := Card {
                 title: "Dictation";
                 subtitle: "How your words arrive.";
-                gap: 4px;
+                gap: 10px;
 
                 Line {
                     label: "Type as you speak (each phrase appears when you pause)";
@@ -393,100 +388,99 @@ export component SettingsPage inherits Rectangle {
             }
 
             // ---- Per app ----
-            if Prefs.app-aware: Card {
-                title: "Per app";
-                subtitle: "Utter changes tone as you switch apps.";
-                gap: 0px;
+            // A named holder, so "Change per app" can scroll here.
+            sec-perapp := VerticalLayout {
+                if Prefs.app-aware: Card {
+                    title: "Per app";
+                    subtitle: "Utter changes tone as you switch apps.";
+                    gap: 0px;
 
-                for r[i] in AppState.rules: HorizontalLayout {
-                    spacing: 16px;
-                    min-height: 36px;
-                    Text {
-                        text: r.label;
-                        font-size: 14px;
-                        color: Theme.text;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                        overflow: elide;
-                    }
+                    for r[i] in AppState.rules: HorizontalLayout {
+                        spacing: 16px;
+                        min-height: 36px;
+                        Text {
+                            text: r.label;
+                            font-size: 14px;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
 
-                    rule-style := ComboBox {
-                        width: 150px;
-                        model: AppState.style-names;
-                        current-index: r.style;
-                        selected => {
-                            AppState.rule-edited(i, r.app, self.current-index);
+                        rule-style := ComboBox {
+                            width: 150px;
+                            model: AppState.style-names;
+                            current-index: r.style;
+                            selected => {
+                                AppState.rule-edited(i, r.app, self.current-index);
+                            }
+                        }
+
+                        Link {
+                            kind: 1;
+                            text: "Remove";
+                            color: self.hovered ? Theme.red : Theme.muted;
+                            font-size: 12.5px;
+                            vertical-alignment: center;
+                            clicked => {
+                                AppState.remove-rule(i);
+                            }
                         }
                     }
 
-                    Link {
-                        text: "Remove";
-                        color: self.hovered ? Theme.red : Theme.muted;
-                        font-size: 12.5px;
-                        vertical-alignment: center;
-                        clicked => {
-                            AppState.remove-rule(i);
+                    if AppState.rules-total > 5: HorizontalLayout {
+                        padding-top: 6px;
+                        alignment: start;
+                        Link {
+                            text: AppState.all-rules ? "Show fewer" : "Show all " + AppState.rules-total + " apps";
+                            font-size: 12.5px;
+                            clicked => {
+                                AppState.all-rules = !AppState.all-rules;
+                                AppState.show-all-rules();
+                            }
                         }
                     }
-                }
 
-                if AppState.rules-total > 5: HorizontalLayout {
-                    padding-top: 6px;
-                    alignment: start;
-                    Link {
-                        text: AppState.all-rules ? "Show fewer" : "Show all " + AppState.rules-total + " apps";
-                        font-size: 12.5px;
-                        clicked => {
-                            AppState.all-rules = !AppState.all-rules;
-                            AppState.show-all-rules();
-                        }
-                    }
-                }
-
-                HorizontalLayout {
-                    spacing: 16px;
-                    padding-top: 10px;
-                    padding-bottom: 8px;
-                    if root.adding-rule: LineEdit {
-                        placeholder-text: "Part of the app's name, like notion";
-                        text <=> root.new-rule;
-                        accepted => {
-                            AppState.all-rules = true;
-                            AppState.add-rule(root.new-rule);
-                            root.new-rule = "";
-                            root.adding-rule = false;
-                        }
-                    }
-                    Link {
-                        text: root.adding-rule ? "Add" : "Add an app";
-                        vertical-alignment: center;
-                        clicked => {
-                            if root.adding-rule {
+                    HorizontalLayout {
+                        spacing: 16px;
+                        padding-top: 10px;
+                        padding-bottom: 8px;
+                        if root.adding-rule: LineEdit {
+                            placeholder-text: "Part of the app's name, like notion";
+                            text <=> root.new-rule;
+                            accepted => {
                                 AppState.all-rules = true;
                                 AppState.add-rule(root.new-rule);
                                 root.new-rule = "";
+                                root.adding-rule = false;
                             }
-                            root.adding-rule = !root.adding-rule;
                         }
+                        Link {
+                            text: root.adding-rule ? "Add" : "Add an app";
+                            vertical-alignment: center;
+                            clicked => {
+                                if root.adding-rule {
+                                    AppState.all-rules = true;
+                                    AppState.add-rule(root.new-rule);
+                                    root.new-rule = "";
+                                }
+                                root.adding-rule = !root.adding-rule;
+                            }
+                        }
+
+                        if !root.adding-rule: Link {
+                            text: "Reset to defaults";
+                            vertical-alignment: center;
+                            clicked => {
+                                AppState.reset-rules();
+                            }
+                        }
+                        Rectangle { }
                     }
 
-                    if !root.adding-rule: Text {
-                        text: "·";
-                        color: Theme.faint;
-                        vertical-alignment: center;
+                    Note {
+                        text: "Other apps use the tone picked on the Dictate page.";
                     }
-                    if !root.adding-rule: Link {
-                        text: "Reset to defaults";
-                        vertical-alignment: center;
-                        clicked => {
-                            AppState.reset-rules();
-                        }
-                    }
-                    Rectangle { }
-                }
-
-                Note {
-                    text: "Other apps use the tone picked on the Dictate page.";
                 }
             }
 
@@ -494,7 +488,7 @@ export component SettingsPage inherits Rectangle {
             sec-words := Card {
                 title: "Your words";
                 subtitle: "Names and terms Utter should always get right, and phrases that expand.";
-                gap: 6px;
+                gap: 10px;
 
                 Text {
                     text: "Words to spell right";
@@ -567,6 +561,7 @@ export component SettingsPage inherits Rectangle {
                     }
 
                     Link {
+                        kind: 1;
                         text: "Remove";
                         color: self.hovered ? Theme.red : Theme.muted;
                         font-size: 12.5px;
@@ -623,7 +618,7 @@ export component SettingsPage inherits Rectangle {
             sec-meetings := Card {
                 title: "Meetings";
                 subtitle: "Notes that build on yours.";
-                gap: 4px;
+                gap: 10px;
 
                 Line {
                     label: "Record the other people too";
@@ -768,7 +763,7 @@ export component SettingsPage inherits Rectangle {
                 }
 
                 Note {
-                    text: "Calls are noticed in Zoom, Teams, Slack, Discord, Webex and Google Meet. Recording the other people labels the transcript “Me” and “Them”; wear headphones so the call isn't picked up twice.";
+                    text: "Calls are noticed in Zoom, Teams, Slack, Discord, Webex and Google Meet. Recording the other people labels the transcript “Me” and “Them”, or Speaker 1, 2… when several people talk. Wear headphones so the call isn't picked up twice.";
                 }
             }
 
@@ -776,12 +771,12 @@ export component SettingsPage inherits Rectangle {
             sec-keys := Card {
                 title: "API keys";
                 subtitle: "Only for cloud services. Bring your own; Utter doesn't run any servers.";
-                gap: 4px;
+                gap: 10px;
 
                 KeyLine {
                     label: "OpenRouter";
                     value <=> Prefs.key-openrouter;
-                    hint: "sk-or-…";
+                    hint: AppState.env-keys[0] ? "Set in your .env file" : "sk-or-…";
                     url: "openrouter.ai/keys";
                     reveal: root.reveal-keys;
                 }
@@ -789,7 +784,7 @@ export component SettingsPage inherits Rectangle {
                 KeyLine {
                     label: "OpenAI";
                     value <=> Prefs.key-openai;
-                    hint: "sk-…";
+                    hint: AppState.env-keys[1] ? "Set in your .env file" : "sk-…";
                     url: "platform.openai.com/api-keys";
                     reveal: root.reveal-keys;
                 }
@@ -797,7 +792,7 @@ export component SettingsPage inherits Rectangle {
                 KeyLine {
                     label: "Groq";
                     value <=> Prefs.key-groq;
-                    hint: "gsk_…";
+                    hint: AppState.env-keys[2] ? "Set in your .env file" : "gsk_…";
                     url: "console.groq.com/keys";
                     reveal: root.reveal-keys;
                 }
@@ -805,7 +800,7 @@ export component SettingsPage inherits Rectangle {
                 KeyLine {
                     label: "Hugging Face";
                     value <=> Prefs.key-huggingface;
-                    hint: "hf_…";
+                    hint: AppState.env-keys[3] ? "Set in your .env file" : "hf_…";
                     url: "huggingface.co/settings/tokens";
                     reveal: root.reveal-keys;
                 }
@@ -834,7 +829,18 @@ export component SettingsPage inherits Rectangle {
             sec-app := Card {
                 title: "App";
                 subtitle: "Small things.";
-                gap: 4px;
+                gap: 10px;
+
+                Line {
+                    label: "Appearance";
+                    ComboBox {
+                        model: ["Match Windows", "Light", "Dark"];
+                        current-index <=> Prefs.appearance;
+                        selected => {
+                            Prefs.changed();
+                        }
+                    }
+                }
 
                 Line {
                     label: "Open Utter when I log in";
@@ -876,7 +882,7 @@ export component SettingsPage inherits Rectangle {
                     }
 
                     Text {
-                        text: "·  Utter " + AppState.version;
+                        text: "Utter " + AppState.version;
                         font-size: 12.5px;
                         color: Theme.faint;
                         vertical-alignment: center;
@@ -896,19 +902,17 @@ export component SettingsPage inherits Rectangle {
         background: Theme.bg;
         HorizontalLayout {
             padding-left: jumps.absolute-position.x - root.absolute-position.x;
-            spacing: 18px;
+            spacing: 22px;
             alignment: start;
-            for name[i] in ["Shortcuts", "Dictation", "Your words", "Meetings", "API keys", "App"]: Link {
+            for name[i] in ["Shortcuts", "Dictation", "Your words", "Meetings", "API keys", "App"]: Pill {
                 text: name;
-                font-size: 13.5px;
-                vertical-alignment: center;
-                color: i == root.current ? Theme.ink : (self.hovered ? Theme.ink : Theme.accent);
-                font-weight: i == root.current ? 600 : 400;
+                selected: i == root.current;
                 clicked => {
                     root.jump(i);
                 }
             }
             Link {
+                kind: 1;
                 text: "Back to top";
                 font-size: 13.5px;
                 vertical-alignment: center;

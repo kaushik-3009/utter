@@ -186,7 +186,8 @@ impl LlmProvider {
 
     pub fn default_model(self) -> &'static str {
         match self {
-            LlmProvider::OpenRouter => "google/gemini-2.5-flash",
+            // Free, so a new OpenRouter key works without credits.
+            LlmProvider::OpenRouter => "baidu/ernie-5.5-flash-preview:free",
             LlmProvider::OpenAi => "gpt-4o-mini",
             LlmProvider::Groq => "llama-3.3-70b-versatile",
             LlmProvider::Ollama => "llama3.2",
@@ -326,6 +327,9 @@ pub struct Settings {
     pub llm_provider: LlmProvider,
     pub llm_model: String,
     pub llm_base_url: String,
+    /// The model you last picked for each writing service, by its label, so
+    /// switching services and back keeps your choice.
+    pub llm_models: std::collections::BTreeMap<String, String>,
     pub polish: bool,
     pub style: WritingStyle,
     /// Names, product terms and jargon. Helps both Whisper and the AI spell them right.
@@ -378,6 +382,8 @@ pub struct Settings {
     /// Closing the window keeps Utter running in the menu bar / tray.
     pub run_in_background: bool,
     pub launch_at_login: bool,
+    /// Light or dark: 0 follows Windows, 1 light, 2 dark.
+    pub appearance: u8,
 
     pub keys: ApiKeys,
     pub onboarded: bool,
@@ -396,6 +402,7 @@ impl Default for Settings {
             llm_provider: LlmProvider::OpenRouter,
             llm_model: LlmProvider::OpenRouter.default_model().into(),
             llm_base_url: LlmProvider::OpenRouter.default_base_url().into(),
+            llm_models: Default::default(),
             // On: without an AI service, Clean still runs on this computer.
             polish: true,
             style: WritingStyle::Clean,
@@ -424,6 +431,7 @@ impl Default for Settings {
             warm_up: true,
             run_in_background: true,
             launch_at_login: false,
+            appearance: 0,
             keys: ApiKeys::default(),
             onboarded: false,
         }
@@ -620,6 +628,11 @@ fn or_env<'a>(saved: &'a str, name: &str) -> &'a str {
         .find(|(k, _)| k == name)
         .map(|(_, v)| v.as_str())
         .unwrap_or(saved)
+}
+
+/// Whether a key with this name comes from the environment or `.env`.
+pub fn env_has(name: &str) -> bool {
+    env_keys().iter().any(|(k, _)| k == name)
 }
 
 /// API keys from the process environment, then from the first `.env` found

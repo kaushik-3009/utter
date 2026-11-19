@@ -53,9 +53,17 @@ pub(super) fn wire(ctl: &Rc<Ctl>) {
                 if s.llm_provider == p {
                     return;
                 }
+                // Remember this service's model, and bring back the other's.
+                let old = s.llm_provider.label().to_string();
+                s.llm_models.insert(old, s.llm_model.clone());
                 s.llm_provider = p;
                 s.llm_base_url = p.default_base_url().to_string();
-                s.llm_model = p.default_model().to_string();
+                s.llm_model = s
+                    .llm_models
+                    .get(p.label())
+                    .filter(|m| !m.trim().is_empty())
+                    .cloned()
+                    .unwrap_or_else(|| p.default_model().to_string());
             });
         });
     }

@@ -3,7 +3,7 @@
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Card, Column, PageHeader, Muted, Btn, Link, Kbd } from "theme.slint";
-import { LineEdit, ComboBox } from "controls.slint";
+import { LineEdit, ComboBox, ModelField } from "controls.slint";
 import { AppState, Prefs, Page, ModelRow } from "state.slint";
 
 /// One engine in the list: a radio, its name, and a line about it.
@@ -26,7 +26,7 @@ component ChoiceRow inherits Rectangle {
                 height: 14px;
                 border-radius: 7px;
                 border-width: root.selected ? 4px : 1.5px;
-                border-color: root.selected ? Theme.accent : (ta.has-hover ? Theme.muted : #b9ae9d);
+                border-color: root.selected ? Theme.accent : (ta.has-hover ? Theme.muted : Theme.faint);
             }
         }
 
@@ -46,7 +46,7 @@ component ChoiceRow inherits Rectangle {
                 if root.is-private: Rectangle {
                     border-radius: 9px;
                     border-width: 1px;
-                    border-color: #c9d6cc;
+                    border-color: Theme.accent.with-alpha(0.35);
                     HorizontalLayout {
                         padding-left: 7px;
                         padding-right: 7px;
@@ -135,6 +135,7 @@ component ModelActions inherits HorizontalLayout {
         vertical-alignment: center;
     }
     if !root.m.downloading && !root.m.failed && root.m.downloaded && !root.m.in-use: Link {
+        kind: 1;
         text: "Delete";
         color: self.hovered ? Theme.red : Theme.muted;
         vertical-alignment: center;
@@ -199,35 +200,6 @@ component Field inherits HorizontalLayout {
     @children
 }
 
-/// Model names to try, as quiet links.
-component Suggestions inherits HorizontalLayout {
-    in property <[string]> items;
-    in property <string> current;
-    callback picked(string);
-    spacing: 16px;
-    Text {
-        width: 110px;
-        text: "Try";
-        font-size: 12.5px;
-        color: Theme.faint;
-        vertical-alignment: top;
-    }
-
-    // One per line: model ids are long, and wrapping them left ragged rows.
-    VerticalLayout {
-        spacing: 3px;
-        alignment: start;
-        for s in root.items: Link {
-            text: s;
-            font-size: 12.5px;
-            color: s == root.current ? Theme.text : (self.hovered ? Theme.accent-deep : Theme.accent);
-            clicked => {
-                root.picked(s);
-            }
-        }
-    }
-}
-
 component LocalModels inherits VerticalLayout {
     spacing: 0px;
     property <bool> other-open: AppState.custom-models.length > 0;
@@ -288,10 +260,6 @@ component LocalModels inherits VerticalLayout {
                 }
             }
 
-            if !root.other-open: Text {
-                text: "·";
-                color: Theme.faint;
-            }
             if !root.other-open: Link {
                 text: "Use another Whisper model";
                 clicked => {
@@ -374,7 +342,7 @@ component CloudStt inherits Card {
     property <bool> custom: Prefs.stt-provider == 5 || Prefs.stt-provider == 6;
     title: AppState.stt-choices.length > Prefs.stt-provider ? AppState.stt-choices[Prefs.stt-provider].title : "Service";
     subtitle: "Settings for the service that hears you.";
-    gap: 4px;
+    gap: 12px;
 
     if root.custom: Field {
         label: "Server address";
@@ -389,20 +357,16 @@ component CloudStt inherits Card {
 
     Field {
         label: "Model";
-        LineEdit {
+        ModelField {
+            font-size: 13.5px;
             text <=> Prefs.stt-model;
+            suggestions: AppState.stt-suggestions;
             edited => {
                 Prefs.changed();
             }
-        }
-    }
-
-    if AppState.stt-suggestions.length > 0: Suggestions {
-        items: AppState.stt-suggestions;
-        current: Prefs.stt-model;
-        picked(s) => {
-            Prefs.stt-model = s;
-            Prefs.changed();
+            picked => {
+                Prefs.changed();
+            }
         }
     }
 
@@ -424,37 +388,33 @@ component CloudStt inherits Card {
 component LlmSetup inherits Card {
     title: "Writing";
     subtitle: "Tidies dictation and writes meeting notes.";
-    gap: 4px;
+    gap: 12px;
 
     Field {
         label: "Service";
         ComboBox {
+            horizontal-stretch: 1;
+            popup-left: true;
             model: AppState.llm-names;
             current-index <=> Prefs.llm-provider;
             selected => {
                 AppState.pick-llm(self.current-index);
             }
         }
-
-        Rectangle { }
     }
 
     Field {
         label: "Model";
-        LineEdit {
+        ModelField {
+            font-size: 13.5px;
             text <=> Prefs.llm-model;
+            suggestions: AppState.llm-suggestions;
             edited => {
                 Prefs.changed();
             }
-        }
-    }
-
-    if AppState.llm-suggestions.length > 0: Suggestions {
-        items: AppState.llm-suggestions;
-        current: Prefs.llm-model;
-        picked(s) => {
-            Prefs.llm-model = s;
-            Prefs.changed();
+            picked => {
+                Prefs.changed();
+            }
         }
     }
 

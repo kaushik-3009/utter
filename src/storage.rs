@@ -86,6 +86,8 @@ pub struct Meeting {
     /// Names you gave the speakers, by their label in the recording
     /// ("Them" → "Priya"). The segments keep the original label.
     pub speaker_names: std::collections::BTreeMap<String, String>,
+    /// You changed the AI notes by hand, so a rewrite asks first.
+    pub notes_edited: bool,
 }
 
 impl Meeting {

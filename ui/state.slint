@@ -97,6 +97,8 @@ export struct MeetingDetail {
     title: string,
     meta: string,
     has-notes: bool,
+    // The AI notes were changed by hand (a rewrite would replace that).
+    notes-edited: bool,
     template-label: string,
     template-index: int,
     has-recording: bool,
@@ -163,6 +165,7 @@ export global Prefs {
     in-out property <bool> polish;
     in-out property <int> style;
     in-out property <int> hotkey-mode; // 0 hold, 1 toggle
+    in-out property <int> appearance; // 0 match Windows, 1 light, 2 dark
     in-out property <bool> voice-commands;
     in-out property <bool> live-typing;
     in-out property <bool> app-aware;
@@ -382,6 +385,8 @@ export global AppState {
     // Running on the sample data, with canned AI answers.
     in property <bool> demo;
     in property <bool> can-pick-files: true;
+    // Keys found in the environment or .env: OpenRouter, OpenAI, Groq, Hugging Face.
+    in property <[bool]> env-keys;
     callback download-base();
     callback download-current();
     callback finish-onboarding();

@@ -599,6 +599,7 @@ impl Worker {
             Cmd::SetTemplate(id, t) => self.update_meeting(&id, |m| m.template = t),
             Cmd::SetNotes(id, notes) => self.update_meeting(&id, |m| {
                 m.notes = Some(notes).filter(|n| !n.trim().is_empty());
+                m.notes_edited = true;
             }),
             Cmd::EditNoteLine {
                 id,
@@ -621,6 +622,7 @@ impl Worker {
                     m.my_notes = edit(&m.my_notes);
                 } else if let Some(n) = m.notes.as_mut() {
                     *n = edit(n);
+                    m.notes_edited = true;
                 }
             }),
             Cmd::RenameSpeaker(id, label, name) => self.update_meeting(&id, |m| {
@@ -1603,6 +1605,7 @@ impl Worker {
             attendees,
             folder: String::new(),
             speaker_names: Default::default(),
+            notes_edited: false,
         };
         // Tell the other people apart by voice ("Them" becomes Speaker 1, 2…).
         if meeting.has_system_audio && speakers::available() {
@@ -1663,6 +1666,7 @@ impl Worker {
                 };
                 self.update_meeting(id, |mm| {
                     mm.notes = Some(notes);
+                    mm.notes_edited = false;
                     mm.template = template.clone();
                     if let Some(t) = title {
                         mm.title = t;

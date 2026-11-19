@@ -65,6 +65,8 @@ export component Markdown inherits VerticalLayout {
             // Bullets and numbers.
             if l.kind == 4 || l.kind == 7: Text {
                 text: l.marker;
+                // As wide as a task box, so bullet and task text line up.
+                min-width: 12px;
                 color: Theme.faint;
                 horizontal-stretch: 0;
                 vertical-alignment: root.editing == i ? center : top;
@@ -85,7 +87,7 @@ export component Markdown inherits VerticalLayout {
                         width: 8px;
                         height: 6px;
                         commands: "M 0.5 3 L 3 5.5 L 7.5 0.5";
-                        stroke: white;
+                        stroke: Theme.on-accent;
                         stroke-width: 1.6px;
                         viewbox-width: 8;
                         viewbox-height: 6;
@@ -130,6 +132,7 @@ export component Markdown inherits VerticalLayout {
                 spacing: 12px;
                 horizontal-stretch: 1;
                 line-ed := LineEdit {
+                    bare: true;
                     text <=> root.draft;
                     font-size: root.size-of(l.kind);
                     // As tall as the line it replaces, so nothing below jumps.
@@ -180,6 +183,7 @@ export component Markdown inherits VerticalLayout {
                 vertical-alignment: center;
             }
             add-ed := LineEdit {
+                bare: true;
                 placeholder-text: "New point, then Enter. Empty Enter to stop.";
                 font-size: 14px;
                 text <=> root.add-draft;

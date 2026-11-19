@@ -6,14 +6,6 @@ import { LineEdit } from "controls.slint";
 import { AppState, Prefs } from "state.slint";
 
 /// A small tick box.
-/// The dot between actions.
-component Sep inherits Text {
-    text: "·";
-    font-size: 12.5px;
-    color: Theme.faint;
-    vertical-alignment: center;
-}
-
 component Tick inherits Rectangle {
     in property <bool> checked;
     callback toggled();
@@ -69,6 +61,7 @@ export component HistoryPage inherits ScrollView {
         if AppState.history-total > 0: HorizontalLayout {
             spacing: 16px;
             LineEdit {
+                search: true;
                 placeholder-text: "Search what you said, or an app like Slack, or a tone like Email";
                 font-size: 15px;
                 text <=> AppState.history-search;
@@ -235,13 +228,8 @@ export component HistoryPage inherits ScrollView {
                             vertical-alignment: center;
                         }
 
-                        if d.has-raw: Text {
-                            text: "·";
-                            font-size: 12.5px;
-                            color: Theme.faint;
-                            vertical-alignment: center;
-                        }
                         if d.has-raw: Link {
+                            kind: 1;
                             text: root.shown-raw == d.id ? "Hide original" : (d.command != "" ? "Show the text before" : "Show original");
                             font-size: 12.5px;
                             color: self.hovered ? Theme.accent-deep : Theme.muted;
@@ -251,9 +239,8 @@ export component HistoryPage inherits ScrollView {
                             }
                         }
 
-                        // Hidden while ticking several, so a stray click can't delete one.
-                        if !root.selecting: Sep { }
                         if !root.selecting: Link {
+                            kind: 1;
                             text: "Copy";
                             font-size: 12.5px;
                             color: self.hovered ? Theme.accent-deep : Theme.muted;
@@ -262,8 +249,8 @@ export component HistoryPage inherits ScrollView {
                                 AppState.copy(d.text);
                             }
                         }
-                        if !root.selecting: Sep { }
                         if !root.selecting: Link {
+                            kind: 1;
                             text: "Fix a word";
                             font-size: 12.5px;
                             color: self.hovered ? Theme.accent-deep : Theme.muted;
@@ -273,8 +260,8 @@ export component HistoryPage inherits ScrollView {
                                 root.teaching = root.teaching == d.id ? "" : d.id;
                             }
                         }
-                        if !root.selecting: Sep { }
                         if !root.selecting && root.confirm-delete != d.id: Link {
+                            kind: 1;
                             text: "Delete";
                             font-size: 12.5px;
                             color: self.hovered ? Theme.red : Theme.muted;
@@ -284,6 +271,7 @@ export component HistoryPage inherits ScrollView {
                             }
                         }
                         if !root.selecting && root.confirm-delete == d.id: Link {
+                            kind: 1;
                             text: "Delete it";
                             font-size: 12.5px;
                             color: Theme.red;
@@ -294,6 +282,7 @@ export component HistoryPage inherits ScrollView {
                             }
                         }
                         if !root.selecting && root.confirm-delete == d.id: Link {
+                            kind: 1;
                             text: "Keep";
                             font-size: 12.5px;
                             vertical-alignment: center;
