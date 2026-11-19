@@ -301,7 +301,7 @@ mod tests {
             llm_provider: LlmProvider::OpenRouter,
             llm_base_url: LlmProvider::OpenRouter.default_base_url().to_string(),
             llm_model: std::env::var("UTTER_TEST_MODEL")
-                .unwrap_or_else(|_| "google/gemma-4-31b-it:free".into()),
+                .unwrap_or_else(|_| "baidu/ernie-5.5-flash-preview:free".into()),
             ..Settings::default()
         };
         if s.llm_key().is_empty() {
