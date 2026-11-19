@@ -289,4 +289,40 @@ mod tests {
         assert_eq!(strip_wrapping("say \"hi\" now"), "say \"hi\" now");
         assert_eq!(strip_wrapping("<think>hmm</think>\nDone."), "Done.");
     }
+
+    /// Polishes a sample through the real OpenRouter API with the key from
+    /// `.env` (OPENROUTER_API_KEY) and a free model. Run with:
+    /// cargo test --release polish_with_openrouter -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn polish_with_openrouter() {
+        use crate::config::{LlmProvider, Settings, WritingStyle};
+        let s = Settings {
+            llm_provider: LlmProvider::OpenRouter,
+            llm_base_url: LlmProvider::OpenRouter.default_base_url().to_string(),
+            llm_model: std::env::var("UTTER_TEST_MODEL")
+                .unwrap_or_else(|_| "google/gemma-4-31b-it:free".into()),
+            ..Settings::default()
+        };
+        if s.llm_key().is_empty() {
+            println!("No OPENROUTER_API_KEY in the environment or .env; skipping.");
+            return;
+        }
+        let raw = "um so I think we should uh ship the the release on thursday no wait friday and then tell the team";
+        for style in [
+            WritingStyle::Clean,
+            WritingStyle::Email,
+            WritingStyle::Bullets,
+        ] {
+            let t = std::time::Instant::now();
+            let out = super::polish(&s, raw, style, Some("outlook")).expect("polish");
+            println!(
+                "{style:?} ({:?}):
+{out}
+",
+                t.elapsed()
+            );
+            assert!(!out.to_lowercase().contains(" um "), "{out}");
+        }
+    }
 }

@@ -444,8 +444,7 @@ pub fn default_command_hotkey() -> &'static str {
     if cfg!(target_os = "macos") {
         "Alt+Shift+Space"
     } else {
-        // Not Ctrl+Alt: that is AltGr on many keyboards, and often taken.
-        "Ctrl+Shift+Space"
+        "Ctrl+Alt+Space"
     }
 }
 
@@ -517,10 +516,10 @@ impl Settings {
     pub fn stt_key(&self) -> &str {
         match self.stt_provider {
             SttProvider::Local => "",
-            SttProvider::OpenAi => &self.keys.openai,
-            SttProvider::Groq => &self.keys.groq,
-            SttProvider::OpenRouter => &self.keys.openrouter,
-            SttProvider::HuggingFace => &self.keys.huggingface,
+            SttProvider::OpenAi => or_env(&self.keys.openai, "OPENAI_API_KEY"),
+            SttProvider::Groq => or_env(&self.keys.groq, "GROQ_API_KEY"),
+            SttProvider::OpenRouter => or_env(&self.keys.openrouter, "OPENROUTER_API_KEY"),
+            SttProvider::HuggingFace => or_env(&self.keys.huggingface, "HF_TOKEN"),
             SttProvider::Custom | SttProvider::Phonon => &self.keys.custom,
         }
     }
@@ -528,9 +527,9 @@ impl Settings {
     /// The API key the current AI-writing provider needs (empty if none).
     pub fn llm_key(&self) -> &str {
         match self.llm_provider {
-            LlmProvider::OpenRouter => &self.keys.openrouter,
-            LlmProvider::OpenAi => &self.keys.openai,
-            LlmProvider::Groq => &self.keys.groq,
+            LlmProvider::OpenRouter => or_env(&self.keys.openrouter, "OPENROUTER_API_KEY"),
+            LlmProvider::OpenAi => or_env(&self.keys.openai, "OPENAI_API_KEY"),
+            LlmProvider::Groq => or_env(&self.keys.groq, "GROQ_API_KEY"),
             LlmProvider::Ollama => "",
             LlmProvider::Custom => &self.keys.custom,
         }
@@ -603,5 +602,97 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"hotkey":"F5"}"#).unwrap();
         assert_eq!(s.hotkey, "F5");
         assert!(!s.app_rules.is_empty());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Keys from the environment or a .env file
+// ---------------------------------------------------------------------------
+
+/// The saved key, or else one from the environment / a `.env` file. Keys
+/// found this way are only read, never saved to the credential store.
+fn or_env<'a>(saved: &'a str, name: &str) -> &'a str {
+    if !saved.trim().is_empty() {
+        return saved;
+    }
+    env_keys()
+        .iter()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.as_str())
+        .unwrap_or(saved)
+}
+
+/// API keys from the process environment, then from the first `.env` found
+/// in the working folder, next to the app, or one folder up (so a checkout's
+/// `.env` works for `dist\Utter.exe`). Read once.
+fn env_keys() -> &'static [(String, String)] {
+    static KEYS: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+    KEYS.get_or_init(|| {
+        const NAMES: [&str; 4] = [
+            "OPENROUTER_API_KEY",
+            "OPENAI_API_KEY",
+            "GROQ_API_KEY",
+            "HF_TOKEN",
+        ];
+        let mut found: Vec<(String, String)> = NAMES
+            .iter()
+            .filter_map(|n| {
+                let v = std::env::var(n).ok()?;
+                (!v.trim().is_empty()).then(|| (n.to_string(), v.trim().to_string()))
+            })
+            .collect();
+        let exe_dir = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(PathBuf::from));
+        let candidates = [
+            std::env::current_dir().ok(),
+            exe_dir.clone(),
+            exe_dir.and_then(|d| d.parent().map(PathBuf::from)),
+        ];
+        if let Some(text) = candidates
+            .into_iter()
+            .flatten()
+            .find_map(|d| std::fs::read_to_string(d.join(".env")).ok())
+        {
+            for (k, v) in parse_env(&text) {
+                if NAMES.contains(&k.as_str()) && !found.iter().any(|(f, _)| *f == k) {
+                    found.push((k, v));
+                }
+            }
+        }
+        found
+    })
+}
+
+/// `KEY=value` lines; `#` comments, blank values and quotes are handled.
+fn parse_env(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                return None;
+            }
+            let line = line.strip_prefix("export ").unwrap_or(line);
+            let (k, v) = line.split_once('=')?;
+            let v = v.trim().trim_matches('"').trim_matches('\'').trim();
+            (!v.is_empty()).then(|| (k.trim().to_string(), v.to_string()))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod env_tests {
+    #[test]
+    fn parses_env_lines() {
+        let got = super::parse_env(
+            "# comment\nOPENROUTER_API_KEY=\"sk-or-1\"\nexport GROQ_API_KEY = gsk_2\nEMPTY=\n\n",
+        );
+        assert_eq!(
+            got,
+            vec![
+                ("OPENROUTER_API_KEY".to_string(), "sk-or-1".to_string()),
+                ("GROQ_API_KEY".to_string(), "gsk_2".to_string()),
+            ]
+        );
     }
 }

@@ -209,6 +209,8 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
     // ---- AI writing ----
     let llm_suggestions: &[&str] = match settings.llm_provider {
         LlmProvider::OpenRouter => &[
+            // Free (rate-limited), handy for trying it out.
+            "google/gemma-4-31b-it:free",
             "google/gemini-2.5-flash",
             "anthropic/claude-haiku-4.5",
             "openai/gpt-4o-mini",
