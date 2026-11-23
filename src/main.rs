@@ -47,5 +47,10 @@ fn main() -> Result<(), slint::PlatformError> {
     // Started by "Launch at login": open tucked away in the tray / menu bar.
     let background = std::env::args().any(|a| a == "--background");
     demo::seed();
-    ui::run(background)
+    let result = ui::run(background);
+    // Free the Whisper model before exiting. On macOS, ggml's Metal backend
+    // checks at exit that nothing still uses the GPU, and aborts (a crash
+    // report on every Quit) if a model is still loaded.
+    transcribe::local::unload();
+    result
 }

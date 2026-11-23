@@ -497,6 +497,7 @@ mod tests {
             run(rest, audio.len() as f32 / 16000.0, &mut typed);
         }
         println!("typed: {typed}");
+        crate::transcribe::local::unload();
     }
 }
 

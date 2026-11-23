@@ -665,6 +665,8 @@ mod tests {
                 out.text
             );
         }
+        // Free it before exit, or ggml's Metal backend aborts the test run.
+        super::local::unload();
     }
 
     /// On-device Whisper, then the tidy-up used without an AI service, on a
@@ -731,6 +733,7 @@ mod tests {
             }
             println!("look {secs}s: {best:?}: {text}");
         }
+        super::local::unload();
     }
 
     /// Sends a WAV file through a provider the way a dictation does. Run with:

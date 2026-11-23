@@ -83,6 +83,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
         .select()?;
 
     let ctl = Ctl::new()?;
+    ctl.state().set_is_mac(cfg!(target_os = "macos"));
     ctl.wire();
     ctl.push_prefs(&ctl.settings());
     ctl.rebuild_all();

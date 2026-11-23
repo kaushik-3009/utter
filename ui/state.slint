@@ -267,6 +267,8 @@ export global AppState {
     in-out property <bool> engine-warning-download;
     in-out property <int> base-model; // 0 not downloaded, 1 downloading, 2 ready
     in-out property <string> welcome-perms;
+    // Set once at start: words for macOS instead of Windows.
+    in property <bool> is-mac;
     in-out property <string> welcome-try;
     in-out property <[Stat]> stats;
     in-out property <string> streak;
