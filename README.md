@@ -8,7 +8,7 @@ Talk instead of type, in any app. Record meetings and get notes that build on yo
 <p align="center">
   <a href="https://github.com/kaushik-3009/utter/actions/workflows/ci.yml"><img src="https://github.com/kaushik-3009/utter/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Windows-tested-3f6b4f" alt="Windows: tested">
-  <img src="https://img.shields.io/badge/macOS-builds-7d7468" alt="macOS: builds">
+  <img src="https://img.shields.io/badge/macOS-in%20progress-7d7468" alt="macOS: in progress">
   <img src="https://img.shields.io/badge/Rust-2024-2b2722" alt="Rust 2024">
   <img src="https://img.shields.io/badge/UI-Slint%201.18-2b2722" alt="Slint 1.18">
 </p>
@@ -221,7 +221,7 @@ That runs the fast logic tests, without the C++ Whisper build. CI runs them on W
 
 ## Status and what's next
 
-Utter is developed and tested on Windows. The macOS build compiles in CI, but it hasn't been tested by hand since the big Windows changes. Next up:
+Utter is developed and tested on Windows. The macOS port is in progress: the latest code hasn't been compiled on a Mac yet (CI is paused), so expect rough edges there. Next up:
 - **Faster on-device speech.** Try NVIDIA's Parakeet model (it runs in sherpa-onnx, which Utter already uses) and transcribe while you're still holding the key, so the wait after you let go is shorter.
 - **Signed installers and auto-update** (`.msi` and `.dmg`).
 - **Detecting calls on macOS** (Windows only for now).

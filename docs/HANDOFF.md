@@ -1,6 +1,20 @@
 # Utter — Handoff
 
-*Last updated 2026-11-17. Read this before picking up the work on another machine or in a new Claude session.*
+*Last updated 2026-11-23. Read this before picking up the work on another machine or in a new Claude session.*
+
+## Next: the Mac port (start here)
+
+Everything up to commit `2905cd8` was built, tested and used on Windows (60 tests pass, Clippy clean). **None of it has been compiled on macOS.** CI is blocked by GitHub billing, so the last Mac build anyone made was v0.1.4. Expect a round of compile errors.
+
+- **Build:** `cargo build --release --features metal -j 2`. The Mac has 8 GB RAM: keep `-j 2`, run one build at a time, and run it in the background. Leave out `vulkan` (Windows/Linux GPU) and `speakers` (sherpa-onnx; its prebuilt libs and DLL loading are only set up for Windows so far).
+- **Fast first check:** `cargo check --no-default-features` finds most Rust and Slint errors without building whisper.cpp.
+- **Windows-only code to gate or port:** `keyhook.rs` (one-key shortcuts such as Right Alt; macOS uses Alt+Space via `hotkey.rs`), `paint_frame` in `src/ui/mod.rs` (DWM title bar), `calendar::pick_file`, call detection in `detect.rs`, the Phonon job object, `PlaySoundW` chimes. Files with `cfg` gates already: app_context, audio, autostart, calendar, config, detect, hotkey, keyhook, output, phonon, secrets, speakers, transcribe, ui/dictate, ui/mod. Keep Windows behaviour unchanged.
+- **Run on sample data:** `UTTER_DEMO=1 ./target/release/utter` (data goes to `~/Library/Application Support/Utter-demo`, or wherever `config::data_dir` puts it on macOS). Check every page in light and dark.
+- **App bundle:** `scripts/bundle-macos.sh` makes an ad-hoc signed `dist/Utter.app`. The signature changes on every rebuild, so macOS asks for Microphone, Accessibility and Input Monitoring again each time.
+- **Permissions:** the user grants them; don't click through them. Record which ones each feature needs.
+- **Keys:** `.env` is git-ignored, so the Mac has none. Copy it over by hand or add keys in Settings (they go to the Keychain). Never print them.
+- **Then test by hand** with `docs/TESTING.md` (Mac shortcuts: ⌥ Space, ⌥⇧ Space, ⌥⇧ V).
+- **Git:** work on a `mac-port` branch; commit and push only when the user says so.
 
 ## Building on Windows (verified 2026-11-17)
 
@@ -101,7 +115,7 @@ $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
   - **Demo:** the demo's weekly sync shows split speakers (Priya, Speaker 2).
   - **Not covered:** dictation and live meetings, because the screenshot helper can't follow the recording pill.
 - **Redesign: controls, dark theme, motion (2026-11-19):**
-  - **Theme:** every colour is a token in `Theme` (`theme.slint`), with a dark value for each. Settings → App → Appearance offers Match Windows, Light or Dark (`Settings::appearance`). `apply_theme` in `src/ui/mod.rs` checks every 2 s and also sets the Windows title bar (`dark_title_bar`, DWM attribute 20).
+  - **Theme:** every colour is a token in `Theme` (`theme.slint`), with a dark value for each. Settings → App → Appearance offers Match Windows, Light or Dark (`Settings::appearance`). `apply_theme` in `src/ui/mod.rs` checks every 2 s and also colours the Windows title bar (`paint_frame`, see Frame below).
   - **Fields:** `LineEdit` is a soft box with a focus ring. `bare: true` keeps the hairline for in-place editing (note lines, the title rename), and `search: true` adds a magnifier.
   - **Dropdowns:** `ComboBox` is a boxed trigger with a chevron. Its list fades in, and the selected row is tinted and ticked.
   - **Buttons:** `Link` is now a button. Kind 0 is soft and tinted, kind 1 is a ghost, kind 2 is plain inline text. The "·" separators are gone. Suggested questions are `Suggestion` chips. "AI polish" on Dictate is a switch.
@@ -162,12 +176,12 @@ Then check by hand:
 ## Where things stand
 
 - **What it is:** Utter is a cross-platform (macOS and Windows) desktop app written in Rust. The interface is built with **Slint 1.18** (it was egui until 2026-11-17). It combines Wispr Flow-style dictation with Granola-style meeting notes. See the [README](../README.md) for the feature list and the code tour.
-- **State:** about 8k lines of Rust plus about 2k lines of Slint markup in `ui/`. **The code is written but has never been compiled on a real machine.** It was written against the exact source of each library version, and `cargo fmt` passes, but expect a first round of compile errors.
+- **State (2026-11-23):** builds, tests and runs on Windows with on-device Whisper on Vulkan and speaker diarization. Not yet compiled on macOS (see "Next: the Mac port" at the top). The "Original checklist" and "Next steps, in order" below are from 2026-11-17 and are kept for history; steps 1–5 are done on Windows.
 - **Repo:** https://github.com/kaushik-3009/utter. It is private, and `main` is the only branch.
 - **Machines:**
   - **Mac:** 8 GB RAM, used for writing code only. Don't compile there unless you've planned for it: use `-j 2` and close other apps.
   - **Windows laptop:** the new machine for compiling, running and experiments.
-- **CI:** `.github/workflows/ci.yml` runs fmt, `cargo test --no-default-features` and clippy on macOS and Windows on every push to `main`.
+- **CI:** `.github/workflows/ci.yml` runs fmt, `cargo test --no-default-features` and clippy on macOS and Windows on every push to `main`. **Blocked since 2026-11-17:** GitHub says the account's payments failed or its spending limit is too low. Fix that in GitHub billing to get Mac builds from CI again.
   - **This is the cheapest way to find compile errors.** It uses no local RAM.
   - The first run's macOS job failed straight away because the `macos-14` runner image is retired. The workflow now uses `macos-latest`.
   - The Windows job from that first run was still in progress when this doc was written. Check it with `gh run list`.
@@ -262,11 +276,9 @@ UI ◄── Arc<Mutex<Shared>>  (status, history, meetings, toasts, levels)
 
 ## Ideas after it works
 
-- Calendar integration. (Keys in the Keychain / Credential Manager and Meet/Teams call detection are written; see "Tomorrow" above.)
+- Calendar (iCal link), Keychain / Credential Manager keys, a personal dictionary ("Your words") and speaker diarization: done. Real calls may need the speaker threshold tuned.
 - Call detection for Meet and Teams on macOS (Windows only for now).
-- Speaker diarization: done (see "Who said what on a call"). Real calls may need the threshold tuned.
-- Streaming transcription.
-- A personal dictionary.
+- Faster live words: try Parakeet TDT v3 through sherpa-onnx, and transcribe while the key is still held (the approach Hex uses). Nemotron streaming was too slow on the laptop CPU.
 - A signed `.dmg` and `.msi`, with auto-update.
 
 **API keys from `.env`:** Utter reads `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `GROQ_API_KEY` and `HF_TOKEN` from the environment or from a `.env` file (working folder, next to the exe, or one folder up, so the checkout's `.env` works for `dist\Utter.exe`). A key saved in Settings wins. Keys found this way are only read, never written to Credential Manager (`config::or_env`). `.env` is git-ignored. The OpenRouter suggestions start with a free model, `baidu/ernie-5.5-flash-preview:free` (rate-limited). `llm::tests::polish_with_openrouter` (ignored) polishes a sample in Clean, Email and Bullets with that key: `cargo test --release polish_with_openrouter -- --ignored --nocapture` (`UTTER_TEST_MODEL` picks another model).
