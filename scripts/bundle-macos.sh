@@ -5,8 +5,15 @@
 #   JOBS=2 ./scripts/bundle-macos.sh     # limit parallel compile jobs (less RAM)
 #
 # Needs: Xcode command line tools, cmake (brew install cmake).
-# The app is ad-hoc signed: fine on your own Mac. To share it with others
-# you'd sign with a Developer ID and notarize (see README).
+#
+# Signing (macOS ties Microphone/Accessibility permissions to it):
+#   - "Utter Local Signing" in your keychain, if present: a self-signed
+#     identity, fine on your own Mac, and permissions survive rebuilds.
+#   - UTTER_SIGN_IDENTITY="Developer ID Application: …": for sharing. Adds the
+#     hardened runtime; set NOTARY_PROFILE too (a `xcrun notarytool
+#     store-credentials` profile) to notarize, so other Macs open it cleanly.
+#   - Otherwise ad-hoc: runs here, other Macs need right-click → Open.
+#   INSTALL=1 also copies the app to /Applications.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -66,10 +73,20 @@ fi
 
 # macOS ties permissions (Accessibility, Microphone) to the signature. An
 # ad-hoc signature changes with every build, so they'd have to be granted
-# again each time. A signing identity keeps them: set UTTER_SIGN_IDENTITY, or
-# create a self-signed code-signing certificate named "Utter Local Signing".
+# again each time. A signing identity keeps them (see the notes at the top).
 IDENTITY="${UTTER_SIGN_IDENTITY:-Utter Local Signing}"
-if security find-identity -p codesigning 2>/dev/null | grep -q "\"$IDENTITY\""; then
+if [[ "$IDENTITY" == Developer\ ID\ Application* ]]; then
+  echo "▸ Signing as \"$IDENTITY\" (hardened runtime)…"
+  codesign --force --deep --options runtime --timestamp \
+    --entitlements scripts/Utter.entitlements --sign "$IDENTITY" "$APP"
+  if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+    echo "▸ Notarizing (a few minutes)…"
+    NOTARY_ZIP="$(mktemp -d)/Utter.zip"
+    ditto -c -k --keepParent "$APP" "$NOTARY_ZIP"
+    xcrun notarytool submit "$NOTARY_ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+    xcrun stapler staple "$APP"
+  fi
+elif security find-identity -p codesigning 2>/dev/null | grep -q "\"$IDENTITY\""; then
   echo "▸ Signing as \"$IDENTITY\"…"
   codesign --force --deep --sign "$IDENTITY" "$APP"
 else

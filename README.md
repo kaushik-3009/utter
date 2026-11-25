@@ -147,6 +147,8 @@ To make a real app bundle, run `./scripts/bundle-macos.sh`. It writes `dist/Utte
 | Accessibility | System Settings → Privacy & Security → Accessibility | To paste and copy for you in other apps |
 | System audio recording | Asked on the first meeting (macOS 14.6+) | To record the other people on a call |
 
+Downloads for both platforms come from one GitHub Release per version: see [docs/RELEASING.md](docs/RELEASING.md). The landing page is in `site/` (plain HTML, no build step).
+
 ### API keys
 
 Add keys in Settings → API keys, or put them in a `.env` file. Utter looks for it in the folder it runs from, next to `Utter.exe`, and one folder up.

@@ -1,13 +1,24 @@
 # Builds and tests Utter on macOS and Windows on every push, so your laptop
-# doesn't have to. Tagging a commit (git tag v0.1.0 && git push --tags)
-# also attaches ready-to-run builds to a GitHub Release.
+# doesn't have to. Tagging a commit (git tag v0.2.0 && git push origin v0.2.0)
+# also builds the downloads and attaches them to a draft GitHub Release;
+# press Publish on GitHub when it looks right.
+# Without Actions (billing, private-repo minutes): scripts/release.sh on a Mac
+# and scripts/release-windows.ps1 on Windows do the same by hand.
 name: CI
 
 on:
   push:
     branches: [main]
     tags: ["v*"]
+    # Docs and the website don't need a build (macOS minutes count 10x).
+    paths-ignore: ["docs/**", "site/**", "**.md"]
   pull_request:
+    paths-ignore: ["docs/**", "site/**", "**.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -43,9 +54,11 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            artifact: Utter-macos-arm64.zip
+            files: |
+              dist/Utter-macos-arm64.dmg
+              dist/Utter-macos-arm64.zip
           - os: windows-latest
-            artifact: Utter-windows-x64.zip
+            files: dist/Utter-windows-x64.zip
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
@@ -58,16 +71,18 @@ jobs:
         run: brew install cmake || true
       - name: Bundle (macOS)
         if: runner.os == 'macOS'
-        run: |
-          JOBS=4 ./scripts/bundle-macos.sh
-          cd dist && ditto -c -k --keepParent Utter.app ../${{ matrix.artifact }}
+        run: JOBS=4 ./scripts/package-macos.sh
       - name: Build (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $env:JOBS = "4"
           ./scripts/build-windows.ps1
-          Compress-Archive -Path dist/Utter.exe -DestinationPath ${{ matrix.artifact }}
+          # Utter.exe plus the speaker-detection DLLs next to it.
+          Compress-Archive -Path dist/* -DestinationPath dist/Utter-windows-x64.zip
       - uses: softprops/action-gh-release@v2
         with:
-          files: ${{ matrix.artifact }}
+          draft: true
+          name: Utter ${{ github.ref_name }}
+          body_path: scripts/release-notes.md
+          files: ${{ matrix.files }}
