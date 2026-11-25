@@ -3,310 +3,299 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Utter: talk instead of type</title>
-<meta name="description" content="Hold a key in any app and talk. Utter types your words where the cursor is, and turns meetings into notes. Free and open source for Mac and Windows.">
+<title>Utter: talk instead of typing</title>
+<meta name="description" content="Hold a key in any app and talk. Utter types your words where the cursor is, cleaned up and in the right tone, and turns meetings into notes. Free and open source for Mac and Windows.">
 <link rel="icon" href="images/icon.png">
 <link rel="apple-touch-icon" href="images/icon.png">
-<meta name="theme-color" content="#f7f4ee" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1c1a17" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f4ee">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://utter-seven.vercel.app/">
 <meta property="og:title" content="Utter: say it, we'll write it down">
-<meta property="og:description" content="Talk instead of type, in any app. Meeting notes that build on yours. Free and open source, and speech runs on your own computer.">
+<meta property="og:description" content="Talk instead of typing, in any app. Meeting notes that build on yours. Free, open source, and speech runs on your own computer.">
 <meta property="og:image" content="https://utter-seven.vercel.app/images/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/newsreader-latin-400-normal.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/inter-latin-400-normal.ttf" as="font" type="font/ttf" crossorigin>
-<script>document.documentElement.classList.add("js")</script>
+<script>
+  // Apply the saved theme before anything paints.
+  (function () {
+    var d = document.documentElement; d.classList.add("js");
+    try { if (localStorage.getItem("utter-theme") === "dark") d.dataset.theme = "dark"; } catch (e) {}
+  })();
+</script>
 <style>
-  /* The app's own fonts (ui/fonts), self-hosted. */
   @font-face { font-family: "Newsreader"; src: url(fonts/newsreader-latin-400-normal.ttf) format("truetype"); font-weight: 400; font-display: swap; }
   @font-face { font-family: "Newsreader"; src: url(fonts/newsreader-latin-500-normal.ttf) format("truetype"); font-weight: 500; font-display: swap; }
   @font-face { font-family: "Inter"; src: url(fonts/inter-latin-400-normal.ttf) format("truetype"); font-weight: 400; font-display: swap; }
   @font-face { font-family: "Inter"; src: url(fonts/inter-latin-500-normal.ttf) format("truetype"); font-weight: 500; font-display: swap; }
   @font-face { font-family: "Inter"; src: url(fonts/inter-latin-600-normal.ttf) format("truetype"); font-weight: 600; font-display: swap; }
 
-  /* The app's colours, exactly (ui/theme.slint): warm cream paper and
-     brown-black ink; dark is warm charcoal with cream text. One sage accent. */
+  /* Utter's own palette (ui/theme.slint). Light is cream paper and warm ink;
+     dark is warm charcoal and cream. One sage accent, coral for recording. */
   :root {
-    --bg: #f7f4ee;
-    --sidebar: #f2eee6;
-    --card: #fdfbf7;
-    --card-hi: #efe9de;
-    --field: #fffdf9;
-    --border: #e2dbcf;
-    --border-soft: #e9e3d8;
-    --line: #d8d0c2;
-    --ink: #2b2722;
-    --ink-hover: #45403a;
-    --text: #2b2722;
-    --muted: #6f665b;
-    --faint: #8f8476;
-    --accent: #3f6b4f;
-    --accent-soft: #3f6b4f1f;
-    --on-ink: #f7f4ee;
-    --rec: #d9735c;
-    --shadow: 0 24px 60px -28px #2b272240;
-
+    color-scheme: light;
+    --bg: #f7f4ee; --sidebar: #f2eee6; --card: #fdfbf7; --card-hi: #efe9de; --field: #fffdf9;
+    --border: #e2dbcf; --border-soft: #e9e3d8; --line: #d8d0c2;
+    --ink: #2b2722; --ink-hover: #45403a; --text: #2b2722; --muted: #6f665b; --faint: #8f8476;
+    --accent: #3f6b4f; --accent-soft: #3f6b4f17; --on-ink: #f7f4ee; --rec: #d9735c;
+    --shadow: 0 1px 2px #2b27220d, 0 24px 56px -24px #2b272236;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1c1a17; --sidebar: #181614; --card: #25221e; --card-hi: #2e2a25; --field: #211e1a;
+    --border: #3d3831; --border-soft: #312d27; --line: #48423a;
+    --ink: #efe9df; --ink-hover: #ffffff; --text: #ece6dc; --muted: #a69d90; --faint: #7a7166;
+    --accent: #8cc09c; --accent-soft: #8cc09c1c; --on-ink: #1c1a17; --rec: #e08670;
+    --shadow: 0 1px 2px #0000004d, 0 24px 56px -24px #000000a6;
+  }
+  :root {
     --serif: "Newsreader", Georgia, serif;
     --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-
-    /* Three sizes for everything below the headline. */
-    --text-heading: clamp(2rem, 3.6vw, 3rem);
+    --text-heading: clamp(2.125rem, 4vw, 3.25rem);
     --text-body: 1.0625rem;
     --text-sm: 0.875rem;
-
-    /* One spacing scale. */
     --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px;
-    --section: clamp(80px, 10vw, 128px);
-    --container: min(1120px, 100% - 2 * clamp(16px, 4vw, 40px));
-    --radius: 12px;
-    --radius-sm: 8px;
+    --section: clamp(88px, 11vw, 144px);
+    --container: min(1120px, 100% - 2 * clamp(20px, 4vw, 40px));
+    --radius: 14px; --radius-sm: 8px;
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #1c1a17;
-      --sidebar: #181614;
-      --card: #25221e;
-      --card-hi: #2e2a25;
-      --field: #211e1a;
-      --border: #3d3831;
-      --border-soft: #312d27;
-      --line: #48423a;
-      --ink: #efe9df;
-      --ink-hover: #ffffff;
-      --text: #ece6dc;
-      --muted: #a69d90;
-      --faint: #7a7166;
-      --accent: #8cc09c;
-      --accent-soft: #8cc09c24;
-      --on-ink: #1c1a17;
-      --rec: #e08670;
-      --shadow: 0 24px 60px -28px #00000099;
-    }
   }
 
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html { scroll-behavior: smooth; scroll-padding-top: 80px; }
-  body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font: 400 var(--text-body)/1.6 var(--sans);
-    font-variant-numeric: tabular-nums;
-    -webkit-font-smoothing: antialiased;
-  }
+  html { scroll-behavior: smooth; scroll-padding-top: 80px; background: var(--bg); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--text-body)/1.6 var(--sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; transition: background-color 240ms var(--ease), color 240ms var(--ease); }
   a { color: inherit; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
   .container { width: var(--container); margin-inline: auto; }
 
-  h2 { font: 400 var(--text-heading)/1.08 var(--serif); letter-spacing: -0.02em; margin: 0 0 var(--s-4); }
-  h3 { font: 600 var(--text-body)/1.4 var(--sans); margin: 0 0 var(--s-1); }
-  p { margin: 0; max-width: 62ch; }
+  h2 { font: 400 var(--text-heading)/1.06 var(--serif); letter-spacing: -0.025em; margin: 0 0 var(--s-4); color: var(--ink); text-wrap: balance; }
+  h3 { font: 600 var(--text-body)/1.4 var(--sans); margin: 0 0 var(--s-2); }
+  p { margin: 0; max-width: 62ch; text-wrap: pretty; }
   .lede { color: var(--muted); }
-  .head { margin-bottom: var(--s-7); }
+  .head { margin-bottom: var(--s-7); max-width: 640px; }
+  .head.center { margin-inline: auto; text-align: center; }
+  .head.center p { margin-inline: auto; }
   section.band { padding-block: var(--section); }
   section.alt { background: var(--sidebar); border-block: 1px solid var(--border-soft); }
+  .say { font: 400 1.1875rem/1.3 var(--serif); font-style: normal; color: var(--accent); }
 
-  /* Buttons: the app's ink button. */
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
-    font: 600 var(--text-body)/1 var(--sans); text-decoration: none;
-    background: var(--ink); color: var(--on-ink); border: 0; cursor: pointer;
-    padding: 16px 28px; border-radius: 999px;
-    transition: background-color 160ms var(--ease), transform 160ms var(--ease);
-  }
+  /* Ink button and segmented control, as in the app. */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); font: 600 var(--text-body)/1 var(--sans); text-decoration: none; background: var(--ink); color: var(--on-ink); border: 0; cursor: pointer; padding: 17px 30px; border-radius: 999px; transition: background-color 160ms var(--ease), transform 160ms var(--ease); }
   .btn:hover { background: var(--ink-hover); transform: translateY(-1px); }
   .btn svg { width: 18px; height: 18px; flex: none; }
+  .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .btn.ghost:hover { background: var(--card-hi); }
+  /* The icon: a download arrow that becomes Utter's level meter on hover. */
+  .ico { position: relative; width: 18px; height: 18px; flex: none; }
+  .ico svg { position: absolute; inset: 0; transition: opacity 160ms var(--ease), transform 200ms var(--ease); }
+  .ico .lv { position: absolute; inset: 1px 0; display: flex; align-items: center; justify-content: center; gap: 2px; opacity: 0; transition: opacity 160ms var(--ease); }
+  .ico .lv i { width: 2.5px; height: 100%; border-radius: 2px; background: currentColor; transform: scaleY(0.3); }
+  .btn:hover .ico svg, .btn:focus-visible .ico svg { opacity: 0; transform: translateY(5px); }
+  .btn:hover .ico .lv, .btn:focus-visible .ico .lv { opacity: 1; }
+  .btn:hover .ico .lv i, .btn:focus-visible .ico .lv i { animation: lv 520ms var(--ease) infinite alternate; }
+  .ico .lv i:nth-child(2) { animation-delay: 120ms !important; }
+  .ico .lv i:nth-child(3) { animation-delay: 240ms !important; }
+  .ico .lv i:nth-child(4) { animation-delay: 60ms !important; }
+  @keyframes lv { 0% { transform: scaleY(0.3); } 100% { transform: scaleY(1); } }
+  .ctas { display: flex; justify-content: center; gap: var(--s-3); flex-wrap: wrap; }
   .btn.small { padding: 10px 18px; font-size: var(--text-sm); }
   .link-accent { color: var(--accent); font-weight: 500; text-decoration: none; }
   .link-accent:hover { text-decoration: underline; text-underline-offset: 3px; }
-
-  /* Segmented control, as in the app's Tone picker. */
-  .seg { display: inline-flex; gap: 2px; padding: 4px; background: var(--card-hi); border-radius: var(--radius-sm); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .seg { display: inline-flex; gap: 2px; padding: 4px; background: var(--card-hi); border-radius: 10px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .seg::-webkit-scrollbar { display: none; }
   .seg input { position: absolute; opacity: 0; pointer-events: none; }
-  .seg label {
-    font: 500 var(--text-sm)/1 var(--sans); color: var(--muted); white-space: nowrap;
-    padding: 9px 14px; border-radius: 6px; cursor: pointer; border: 1px solid transparent;
-    transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease);
-  }
+  .seg label { font: 500 var(--text-sm)/1 var(--sans); color: var(--muted); white-space: nowrap; padding: 10px 16px; border-radius: 7px; cursor: pointer; border: 1px solid transparent; transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease); }
   .seg label:hover { color: var(--text); }
-  .seg input:checked + label { background: var(--card); color: var(--text); border-color: var(--border); }
+  .seg input:checked + label { background: var(--card); color: var(--text); border-color: var(--border); box-shadow: 0 1px 2px #0000000d; }
   .seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 1px; }
 
   /* ---------- Header ---------- */
-  .top { position: fixed; inset: 0 0 auto; z-index: 10; background: transparent; transition: background-color 200ms var(--ease), box-shadow 200ms var(--ease); }
-  .top.scrolled { background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(12px); box-shadow: 0 1px 0 var(--border-soft); }
+  .top { position: fixed; inset: 0 0 auto; z-index: 10; transition: background-color 200ms var(--ease), box-shadow 200ms var(--ease); }
+  .top.scrolled { background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 1px 0 var(--border-soft); }
   .top nav { width: var(--container); margin-inline: auto; height: 72px; display: flex; align-items: center; gap: var(--s-6); }
-  .brand { font: 500 1.75rem/1 var(--serif); letter-spacing: -0.01em; text-decoration: none; margin-right: auto; display: flex; align-items: center; gap: var(--s-3); }
+  .brand { font: 500 1.75rem/1 var(--serif); letter-spacing: -0.01em; text-decoration: none; margin-right: auto; display: flex; align-items: center; gap: var(--s-3); color: var(--ink); }
   .brand img { width: 30px; height: 30px; border-radius: 8px; }
   .top nav .link { font-size: var(--text-sm); color: var(--muted); text-decoration: none; transition: color 160ms var(--ease); }
   .top nav .link:hover { color: var(--text); }
-  @media (max-width: 860px) { .top nav .link { display: none; } }
+  .gh-link { display: inline-flex; align-items: center; gap: 7px; }
+  .gh { width: 16px; height: 16px; flex: none; }
+  .theme { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; margin-right: calc(-1 * var(--s-3)); transition: background-color 160ms var(--ease), border-color 160ms var(--ease); }
+  .theme:hover { background: var(--card-hi); }
+  .theme svg { width: 18px; height: 18px; }
+  .theme .sun { display: none; }
+  :root[data-theme="dark"] .theme .sun { display: block; }
+  :root[data-theme="dark"] .theme .moon { display: none; }
+  @media (max-width: 900px) { .top nav .link { display: none; } .top nav { gap: var(--s-5); } }
 
   /* ---------- Hero ---------- */
-  .hero { padding-top: calc(72px + clamp(56px, 9vw, 112px)); text-align: center; }
-  h1 {
-    font: 400 clamp(3.25rem, 8.4vw, 7.75rem)/1 var(--serif);
-    letter-spacing: -0.035em; margin: 0 auto; max-width: 13ch; color: var(--ink);
-  }
-  /* The level meter sits on the baseline and stands as tall as the capitals. */
-  .wave { display: inline-flex; align-items: center; justify-content: center; gap: 0.055em; height: 0.71em; vertical-align: baseline; margin-inline: 0.02em; }
-  /* A flex box takes its baseline from its first item; this full-height spacer
-     puts that baseline at the bottom, so the bars span baseline to cap height. */
-  .wave::before { content: ""; align-self: stretch; width: 0; margin-right: -0.055em; }
-  .wave i { display: block; width: 0.07em; border-radius: 1em; background: var(--accent); height: var(--h); transition: transform 200ms var(--ease); }
+  .hero { padding-top: calc(72px + clamp(48px, 8vw, 104px)); padding-bottom: var(--section); text-align: center; }
+  h1 { font: 400 clamp(3.25rem, 8.4vw, 7.75rem)/1 var(--serif); letter-spacing: -0.035em; margin: 0 auto; max-width: 13ch; color: var(--ink); }
+  /* The level meter stands from the baseline to cap height. */
+  .wave { display: inline-flex; align-items: center; justify-content: center; gap: 0.075em; height: 0.71em; vertical-align: baseline; margin-inline: 0.03em; }
+  .wave::before { content: ""; align-self: stretch; width: 0; margin-right: -0.075em; }
+  .wave i { display: block; width: 0.095em; border-radius: 1em; background: var(--accent); height: var(--h); transition: transform 200ms var(--ease); }
   .listening .wave i { animation: bar 480ms var(--ease) infinite alternate; animation-delay: var(--d); }
   @keyframes bar { to { transform: scaleY(0.35); } }
-  .hero .sub { font-size: clamp(1.0625rem, 1.5vw, 1.25rem); line-height: 1.5; color: var(--muted); max-width: 40ch; margin: var(--s-6) auto; }
+  .hero .sub { font-size: clamp(1.125rem, 1.6vw, 1.3125rem); line-height: 1.5; color: var(--muted); max-width: 36ch; margin: var(--s-6) auto; }
   .hero .meta { margin: var(--s-4) auto 0; font-size: var(--text-sm); color: var(--muted); }
-  .hero .meta a { color: var(--muted); }
+  .hero .meta a { color: inherit; }
 
-  /* ---------- Demo: Utter's Dictate page around a target app ---------- */
-  .stage {
-    margin: clamp(56px, 8vw, 96px) auto 0; text-align: left;
-    background: var(--card); border: 1px solid var(--border-soft); border-radius: var(--radius);
-    box-shadow: var(--shadow); padding: var(--s-5);
-    display: grid; gap: var(--s-5);
-  }
-  .stage-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; }
+  /* ---------- The demo: a desktop with Utter's pill on it ---------- */
+  .demo { margin: clamp(64px, 9vw, 104px) auto 0; max-width: 980px; text-align: left; }
+  .demo-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; margin-bottom: var(--s-4); }
   .tone { font-size: var(--text-sm); color: var(--muted); }
   .tone b { color: var(--accent); font-weight: 600; }
-  .target { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--field); overflow: hidden; }
-  .chrome { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--border-soft); font-size: var(--text-sm); color: var(--muted); background: var(--bg); }
+  .desk { position: relative; border-radius: 18px; padding: clamp(16px, 4vw, 48px) clamp(16px, 5vw, 64px) 144px; background: radial-gradient(120% 90% at 50% 0%, var(--card-hi), var(--sidebar) 70%); border: 1px solid var(--border-soft); }
+  .window { background: var(--field); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+  .chrome { display: flex; align-items: center; gap: var(--s-2); padding: 11px var(--s-4); border-bottom: 1px solid var(--border-soft); font-size: var(--text-sm); color: var(--muted); background: var(--bg); }
   .chrome .dots { display: flex; gap: 6px; margin-right: var(--s-2); }
   .chrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
   .doc { padding: var(--s-5); display: grid; gap: var(--s-4); }
   .context { font-size: var(--text-sm); color: var(--muted); }
   .context b { color: var(--text); font-weight: 600; }
-  .field { min-height: 128px; white-space: pre-wrap; line-height: 1.55; border-top: 1px solid var(--border-soft); padding-top: var(--s-4); }
+  .field { min-height: 150px; white-space: pre-wrap; line-height: 1.6; border-top: 1px solid var(--border-soft); padding-top: var(--s-4); }
   .field .placeholder { color: var(--faint); }
-  .field .fresh { animation: inkin 240ms var(--ease) both; }
+  .field .fresh { animation: inkin 260ms var(--ease) both; }
   @keyframes inkin { from { opacity: 0; filter: blur(3px); } }
   .caret { display: inline-block; width: 2px; height: 1.1em; background: var(--accent); vertical-align: -0.18em; margin-left: 1px; animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
-  .controls { display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
-  .key {
-    font: 500 var(--text-sm)/1 var(--sans); color: var(--text); background: var(--card);
-    border: 1px solid var(--border); border-bottom-width: 3px; border-radius: var(--radius-sm);
-    padding: 12px 16px; cursor: pointer; user-select: none; touch-action: none;
-    transition: transform 120ms var(--ease), border-bottom-width 120ms var(--ease);
-  }
+  /* What you actually said, above the pill. */
+  .heard { position: absolute; left: 50%; bottom: 86px; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); text-align: center; font: 400 1.0625rem/1.4 var(--serif); font-style: italic; color: var(--muted); opacity: 0; transition: opacity 200ms var(--ease); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
+  .heard span { direction: ltr; unicode-bidi: plaintext; }
+  .heard.on { opacity: 1; }
+  /* Utter's real pill: 250 by 46, always dark, coral dot while listening. */
+  .pill { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); width: 250px; height: 46px; border-radius: 23px; background: #2b2722f2; color: #f7f4ee; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 18px; font: 500 13px/1 var(--sans); box-shadow: 0 10px 30px -10px #0000007a, inset 0 0 0 1px #ffffff12; }
+  .pill .dot { width: 10px; height: 10px; border-radius: 50%; background: #f7f4ee59; flex: none; transition: background-color 160ms var(--ease); }
+  .pill[data-phase="listening"] .dot { background: #e8806e; animation: pulse 1.2s ease-in-out infinite; }
+  .pill[data-phase="writing"] .dot { background: #e2c48a; animation: pulse 0.9s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.45; } }
+  .pill .label { width: 88px; white-space: nowrap; }
+  .pill .bars { flex: 1; height: 20px; display: flex; align-items: center; gap: 3px; }
+  .pill .bars i { flex: 1; height: 15%; min-height: 2px; border-radius: 2px; background: #f7f4ee; opacity: 0.9; transition: height 90ms linear; }
+  .demo-foot { display: flex; justify-content: center; align-items: center; gap: var(--s-4); margin-top: var(--s-5); flex-wrap: wrap; }
+  .key { font: 500 var(--text-sm)/1 var(--sans); color: var(--text); background: var(--card); border: 1px solid var(--border); border-bottom-width: 3px; border-radius: 10px; padding: 13px 18px; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; transition: transform 120ms var(--ease), border-bottom-width 120ms var(--ease), border-color 160ms var(--ease); }
   .key:hover { border-color: var(--line); }
   .key:active, .key.down { transform: translateY(2px); border-bottom-width: 1px; }
-  /* The floating "Listening" pill. */
-  .pill { flex: 1 1 260px; display: flex; align-items: center; gap: var(--s-3); min-height: 44px; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: var(--text-sm); }
-  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--on-ink) 35%, transparent); flex: none; transition: background-color 160ms var(--ease); }
-  .listening .pill .dot { background: var(--rec); }
-  .pill .heard { overflow: hidden; opacity: 0.85; }
-  .listening .pill .heard { white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; }
-  .pill .heard span { direction: ltr; unicode-bidi: plaintext; }
+  .key kbd { font: inherit; font-weight: 600; }
+  .demo-foot .hint { font-size: var(--text-sm); color: var(--muted); }
 
-  /* ---------- How it works ---------- */
-  .steps { list-style: none; margin: 0 0 var(--s-8); padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); counter-reset: step; border-top: 1px solid var(--border); }
-  .steps li { counter-increment: step; padding: var(--s-5) var(--s-5) 0 0; }
-  .steps li + li { padding-left: var(--s-5); border-left: 1px solid var(--border); }
-  .steps li::before { content: counter(step); display: block; font: 400 var(--text-heading)/1 var(--serif); color: var(--accent); margin-bottom: var(--s-3); }
-  .steps p { color: var(--muted); }
+  /* ---------- Dictation features ---------- */
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--border); }
+  .grid2 > div { padding: var(--s-6) var(--s-6) var(--s-6) 0; border-bottom: 1px solid var(--border); }
+  .grid2 > div:nth-child(even) { padding-left: var(--s-6); padding-right: 0; border-left: 1px solid var(--border); }
+  .grid2 p { color: var(--muted); }
+  .examples { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin-top: var(--s-4); }
+  .tones { margin-top: var(--s-4); display: grid; grid-template-columns: auto 1fr; gap: 6px var(--s-4); font-size: var(--text-sm); }
+  .tones dt { color: var(--muted); }
+  .tones dd { margin: 0; font-weight: 500; }
 
-  .rows { border-top: 1px solid var(--border); }
-  .row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 2.4fr); gap: var(--s-5); padding: var(--s-5) 0; border-bottom: 1px solid var(--border); }
-  .row .name { font-weight: 600; }
-  .row .name span { display: block; font-weight: 400; color: var(--muted); font-size: var(--text-sm); }
-  .row p { max-width: none; }
-
-  /* ---------- Models ---------- */
-  .models { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s-5); align-items: start; }
-  .panel { background: var(--card); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: var(--s-5); }
-  .panel h3 { margin-bottom: var(--s-1); }
-  .panel > p { color: var(--muted); font-size: var(--text-sm); margin-bottom: var(--s-4); }
-  .mtable { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-  .mtable th { text-align: left; font-weight: 500; color: var(--muted); padding: 0 var(--s-3) var(--s-2) 0; border-bottom: 1px solid var(--border); }
-  .mtable td { padding: var(--s-3) var(--s-3) var(--s-3) 0; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
-  .mtable tr:last-child td { border-bottom: 0; }
-  .mtable td:first-child { font-weight: 500; color: var(--text); }
-  .mtable td.num, .mtable th.num { text-align: right; white-space: nowrap; }
-  .mtable .note { color: var(--muted); padding-left: var(--s-3); }
-  .mtable .default { color: var(--accent); font-weight: 600; margin-left: 4px; }
-  .stack { display: grid; gap: var(--s-5); }
-  .names { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-3); font-size: var(--text-sm); }
-  .names li { display: grid; grid-template-columns: 112px 1fr; gap: var(--s-3); }
-  .names b { font-weight: 500; }
-  .names span { color: var(--muted); }
-  .custom { border-color: var(--accent); background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--card); }
-  .custom h3 { margin-bottom: var(--s-4); }
-
-  /* ---------- Meetings: Utter's notes view, drawn in HTML ---------- */
-  .split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: var(--s-7); align-items: start; }
-  @media (min-width: 961px) { .split > .sticky { position: sticky; top: 120px; } }
-  .points { list-style: none; margin: var(--s-6) 0 0; padding: 0; display: grid; gap: var(--s-5); }
-  .points p { color: var(--muted); }
-
+  /* ---------- Meetings ---------- */
   .appwin { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; font-size: var(--text-sm); }
-  .appwin .titlebar { height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-bottom: 1px solid var(--border-soft); background: var(--sidebar); }
+  .appwin .titlebar { height: 38px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-bottom: 1px solid var(--border-soft); background: var(--sidebar); }
   .appwin .titlebar i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
-  .appwin .body { display: grid; grid-template-columns: 150px 190px minmax(0, 1fr); min-height: 520px; }
+  .appwin .body { display: grid; grid-template-columns: 176px 232px minmax(0, 1fr); min-height: 560px; }
   .side { background: var(--sidebar); border-right: 1px solid var(--border-soft); padding: var(--s-5) var(--s-3); display: flex; flex-direction: column; gap: 2px; }
   .side .word { font: 500 1.5rem/1 var(--serif); padding: 0 var(--s-2) var(--s-5); }
-  .side .nav { display: flex; align-items: center; gap: var(--s-2); padding: 8px; border-radius: var(--radius-sm); color: var(--muted); }
+  .side .nav { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--muted); }
   .side .nav svg { width: 15px; height: 15px; flex: none; }
   .side .nav.on { background: var(--card-hi); color: var(--text); font-weight: 500; }
   .side .status { margin-top: auto; padding: 0 var(--s-2); color: var(--muted); line-height: 1.5; }
   .side .status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: 1px; }
   .list { border-right: 1px solid var(--border-soft); padding: var(--s-5) var(--s-3); display: flex; flex-direction: column; gap: var(--s-1); }
-  .list .start { border: 1px solid var(--border); border-radius: 999px; padding: 8px; text-align: center; font-weight: 500; margin-bottom: var(--s-3); }
+  .list .start { border: 1px solid var(--border); border-radius: 999px; padding: 9px; text-align: center; font-weight: 500; margin-bottom: var(--s-3); background: var(--card); }
   .list .start::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rec); margin-right: 8px; vertical-align: 1px; }
   .list .day { color: var(--muted); padding: var(--s-3) var(--s-2) var(--s-1); }
-  .list .item { padding: 8px 10px; border-radius: 6px; line-height: 1.35; }
+  .list .item { padding: 9px 12px; border-radius: 8px; line-height: 1.35; }
   .list .item b { display: block; font: 400 1.0625rem/1.3 var(--serif); }
   .list .item span { color: var(--muted); }
   .list .item.on { background: var(--card-hi); box-shadow: inset 2px 0 0 var(--accent); }
-  .notes { padding: var(--s-5) var(--s-6); min-width: 0; }
+  .notes { padding: var(--s-6) clamp(24px, 4vw, 48px); min-width: 0; }
   .notes .crumb { color: var(--muted); }
-  .notes .title { font: 400 2rem/1.15 var(--serif); letter-spacing: -0.01em; margin: var(--s-1) 0 var(--s-4); }
-  .tabs { display: flex; gap: var(--s-5); border-bottom: 1px solid var(--border-soft); margin-bottom: var(--s-4); }
-  .tabs span { padding-bottom: 8px; color: var(--muted); }
+  .notes .title { font: 400 2.125rem/1.15 var(--serif); letter-spacing: -0.015em; margin: var(--s-1) 0 var(--s-4); color: var(--ink); }
+  .tabs { display: flex; gap: var(--s-5); border-bottom: 1px solid var(--border-soft); margin-bottom: var(--s-4); overflow-x: auto; }
+  .tabs span { padding-bottom: 9px; color: var(--muted); white-space: nowrap; }
   .tabs span.on { color: var(--text); font-weight: 500; box-shadow: inset 0 -2px 0 var(--text); }
-  .notes h4 { font: 400 1.25rem/1.3 var(--serif); margin: var(--s-4) 0 var(--s-2); }
-  .notes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+  .notes h4 { font: 400 1.25rem/1.3 var(--serif); margin: var(--s-5) 0 var(--s-2); }
+  .notes ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 60ch; }
   .notes li::marker { color: var(--faint); }
+  .notes .mine { color: var(--accent); }
   .notes ul.todo { list-style: none; padding-left: 0; }
-  .todo li { display: flex; gap: var(--s-2); align-items: baseline; }
-  .todo li::before { content: ""; width: 12px; height: 12px; border: 1px solid var(--line); border-radius: 3px; flex: none; transform: translateY(1px); }
-  .askbar { margin-top: var(--s-5); border: 1px solid var(--border); border-radius: 999px; padding: 9px 14px; color: var(--faint); background: var(--field); }
-  @media (max-width: 1100px) { .appwin .body { grid-template-columns: 190px minmax(0, 1fr); } .side { display: none; } }
-  @media (max-width: 640px) { .appwin .body { grid-template-columns: 1fr; min-height: 0; } .list { display: none; } .notes { padding: var(--s-5); } }
+  .todo li { display: flex; gap: 10px; align-items: baseline; }
+  .todo li::before { content: ""; width: 13px; height: 13px; border: 1px solid var(--line); border-radius: 4px; flex: none; transform: translateY(2px); }
+  .askbar { margin-top: var(--s-6); border: 1px solid var(--border); border-radius: 999px; padding: 10px 16px; color: var(--faint); background: var(--field); }
+  .points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-6); margin-top: var(--s-7); }
+  .points p { color: var(--muted); }
+  @media (max-width: 1040px) { .appwin .body { grid-template-columns: 220px minmax(0, 1fr); } .side { display: none; } }
+  @media (max-width: 680px) { .appwin .body { grid-template-columns: 1fr; min-height: 0; } .list { display: none; } .notes { padding: var(--s-5); } .notes .title { font-size: 1.75rem; } }
 
   /* ---------- Ask ---------- */
-  .qs { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); }
+  .ask { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-7); align-items: start; }
+  .qs { display: grid; gap: var(--s-2); margin-top: var(--s-6); }
   .qs input { position: absolute; opacity: 0; pointer-events: none; }
-  .qs label { font: 500 var(--text-sm)/1.2 var(--sans); padding: 10px 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); cursor: pointer; transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease); }
+  .qs label { font: 400 1.1875rem/1.3 var(--serif); padding: 14px 18px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); cursor: pointer; transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease); }
   .qs label:hover { border-color: var(--line); }
   .qs input:checked + label { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
   .qs input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .answer { background: var(--card); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: var(--s-5) var(--s-6); min-height: 176px; }
-  .answer .q { font: 400 1.5rem/1.2 var(--serif); margin-bottom: var(--s-3); }
-  .answer ul { margin: 0; padding-left: 20px; display: grid; gap: var(--s-2); }
-  .answer .src { color: var(--accent); font-size: var(--text-sm); white-space: nowrap; margin-left: var(--s-2); }
+  .answer { background: var(--card); border: 1px solid var(--border-soft); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--s-6); min-height: 280px; }
+  .answer .q { font: 400 1.625rem/1.2 var(--serif); margin-bottom: var(--s-5); color: var(--ink); }
+  .answer ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-4); }
+  .answer li { padding-left: var(--s-4); border-left: 2px solid var(--accent); }
+  .answer .src { display: block; color: var(--muted); font-size: var(--text-sm); margin-top: 2px; }
   .answer.fresh > * { animation: inkin 260ms var(--ease) both; }
 
-  /* ---------- Privacy / open source ---------- */
-  .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
-  .trio > div { padding: var(--s-5) var(--s-5) 0 0; }
-  .trio > div + div { padding-left: var(--s-5); border-left: 1px solid var(--border); }
+  /* ---------- Models ---------- */
+  .engine { background: var(--card); border: 1px solid var(--border-soft); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  .engine-top { display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); flex-wrap: wrap; padding: var(--s-4) var(--s-5); border-bottom: 1px solid var(--border-soft); }
+  .engine-top p { font-size: var(--text-sm); color: var(--muted); }
+  /* All three panes share one cell, so switching never changes the height. */
+  .panes { display: grid; }
+  .engine-pane { grid-area: 1 / 1; padding: var(--s-5) var(--s-6) var(--s-6); }
+  .engine-pane.off { visibility: hidden; }
+  .mtable { width: 100%; border-collapse: collapse; }
+  .mtable th { text-align: left; font: 500 var(--text-sm)/1.4 var(--sans); color: var(--muted); padding: 0 var(--s-4) var(--s-3) 0; border-bottom: 1px solid var(--border); }
+  .mtable td { padding: var(--s-4) var(--s-4) var(--s-4) 0; border-bottom: 1px solid var(--border-soft); vertical-align: baseline; }
+  .mtable tr:last-child td { border-bottom: 0; }
+  .mtable td:first-child { font: 400 1.1875rem/1.3 var(--serif); white-space: nowrap; }
+  .mtable .num { text-align: right; white-space: nowrap; color: var(--muted); }
+  .mtable .note { color: var(--muted); }
+  .mtable .default { font: 600 var(--text-sm)/1 var(--sans); color: var(--accent); margin-left: var(--s-2); }
+  .fine { margin-top: var(--s-4); font-size: var(--text-sm); color: var(--muted); }
+  .more-h { margin-top: var(--s-6); }
+  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-7); }
+  .provs { margin: var(--s-3) 0 0; padding: 0; list-style: none; }
+  .provs li { display: grid; grid-template-columns: 120px 1fr; gap: var(--s-4); padding: var(--s-3) 0; border-bottom: 1px solid var(--border-soft); }
+  .provs li:last-child { border-bottom: 0; }
+  .provs b { font: 400 1.1875rem/1.35 var(--serif); }
+  .provs span { color: var(--muted); }
+  .mock-field { margin-top: var(--s-4); display: grid; gap: 6px; font-size: var(--text-sm); }
+  .mock-field span { color: var(--muted); }
+  .mock-field code { font: 400 var(--text-sm)/1.4 var(--mono); background: var(--field); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 11px 14px; overflow-x: auto; white-space: nowrap; }
+
+  /* ---------- Privacy ---------- */
+  .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-6); }
+  .trio > div { border-top: 2px solid var(--ink); padding-top: var(--s-4); }
   .trio p { color: var(--muted); }
-  .oss { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-7); align-items: center; }
-  .oss .facts { margin: var(--s-6) 0; padding: 0; list-style: none; display: grid; gap: var(--s-3); }
-  .oss .facts li { display: flex; gap: var(--s-3); }
-  .oss .facts li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; transform: translateY(0.62em); }
-  .code { background: var(--ink); color: var(--on-ink); border-radius: var(--radius); padding: var(--s-5); font: 400 var(--text-sm)/1.8 var(--mono); overflow-x: auto; white-space: pre; box-shadow: var(--shadow); }
-  .code .c { opacity: 0.55; }
+
+  /* ---------- Open source: the one inverted band ---------- */
+  .invert { background: var(--ink); color: var(--on-ink); --muted-inv: color-mix(in srgb, var(--on-ink) 68%, var(--ink)); }
+  .invert h2 { color: var(--on-ink); }
+  .invert .lede, .invert .facts span { color: var(--muted-inv); }
+  .oss { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-8); align-items: center; }
+  .facts { margin: var(--s-6) 0; padding: 0; list-style: none; display: grid; gap: var(--s-4); }
+  .facts li { display: grid; gap: 2px; padding-left: var(--s-5); position: relative; }
+  .facts li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 7px; height: 7px; border-radius: 50%; background: var(--rec); }
+  .facts b { font-weight: 600; }
+  .invert .link-accent { color: var(--on-ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--on-ink) 40%, transparent); }
+  .code { background: color-mix(in srgb, var(--on-ink) 7%, var(--ink)); border: 1px solid color-mix(in srgb, var(--on-ink) 14%, var(--ink)); border-radius: var(--radius); padding: var(--s-5) var(--s-6); font: 400 var(--text-sm)/1.9 var(--mono); overflow-x: auto; white-space: pre; color: var(--on-ink); scrollbar-width: thin; scrollbar-color: var(--muted-inv) transparent; }
+  .code .c { color: var(--muted-inv); }
+  .code .p { color: var(--rec); user-select: none; }
 
   /* ---------- FAQ ---------- */
-  .faq { max-width: 820px; }
+  .faqwrap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--s-7); }
   .faq details { border-top: 1px solid var(--border); padding: var(--s-5) 0; }
   .faq details:last-child { border-bottom: 1px solid var(--border); }
   .faq summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: var(--s-4); }
@@ -317,40 +306,45 @@
 
   /* ---------- Download ---------- */
   .get { text-align: center; }
-  .get h2 { font-size: clamp(2.75rem, 6.5vw, 5.5rem); line-height: 1; letter-spacing: -0.035em; color: var(--ink); }
+  .get h2 { font-size: clamp(3rem, 7vw, 6rem); line-height: 1; letter-spacing: -0.035em; }
   .get .lede { margin: 0 auto var(--s-6); }
   .get .seg { margin-bottom: var(--s-5); }
   .get .info { margin: var(--s-4) auto 0; font-size: var(--text-sm); color: var(--muted); }
-  .get .first { margin: var(--s-6) auto 0; max-width: 560px; text-align: left; font-size: var(--text-sm); color: var(--muted); border-top: 1px solid var(--border); padding-top: var(--s-4); }
+  .get .first { margin: var(--s-7) auto 0; max-width: 600px; text-align: left; font-size: var(--text-sm); color: var(--muted); background: var(--card); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: var(--s-5); }
   .get .first b { color: var(--text); font-weight: 600; }
+  .get .first ol { margin: var(--s-2) 0 0; padding-left: 20px; display: grid; gap: 6px; }
 
-  footer { border-top: 1px solid var(--border-soft); font-size: var(--text-sm); color: var(--muted); }
+  footer { font-size: var(--text-sm); color: var(--muted); }
   footer .container { display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); padding-block: var(--s-6); flex-wrap: wrap; }
-  footer .brand { font-size: 1.375rem; color: var(--text); margin: 0; }
-  footer nav { display: flex; gap: var(--s-5); }
-  footer a { color: var(--muted); }
+  footer .brand { font-size: 1.375rem; margin: 0; }
+  footer nav { display: flex; gap: var(--s-5); flex-wrap: wrap; }
+  footer a { color: var(--muted); text-decoration: none; }
+  footer a:hover { color: var(--text); }
 
   /* ---------- Narrow screens ---------- */
   @media (max-width: 960px) {
-    .split, .models, .oss { grid-template-columns: 1fr; }
+    .oss, .ask, .faqwrap, .cols { grid-template-columns: 1fr; }
+    .oss, .ask { gap: var(--s-7); }
+    .faqwrap { gap: 0; }
   }
   @media (max-width: 760px) {
-    .steps, .trio { grid-template-columns: 1fr; }
-    .steps li, .trio > div { padding: var(--s-5) 0; }
-    .steps li + li, .trio > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--border); }
-    .row { grid-template-columns: 1fr; gap: var(--s-1); }
+    .grid2, .trio, .points { grid-template-columns: 1fr; }
+    .grid2 > div, .grid2 > div:nth-child(even) { padding: var(--s-5) 0; border-left: 0; }
+    .trio, .points { gap: var(--s-5); }
+    .mtable .note { display: none; }
+    .engine-pane { padding: var(--s-4) var(--s-5) var(--s-5); }
+    .engine-pane.off { display: none; }
+    .provs li { grid-template-columns: 1fr; gap: 0; }
   }
   @media (max-width: 520px) {
-    .stage { padding: var(--s-4); }
     .doc { padding: var(--s-4); }
-    .key { width: 100%; }
-    .mtable .note { display: none; }
-    .names li { grid-template-columns: 1fr; gap: 0; }
+    .field { min-height: 176px; }
+    .desk { padding-bottom: 144px; }
     .answer { padding: var(--s-5); }
+    .code { padding: var(--s-4); }
   }
 
-  /* Sections ease in once. */
-  .js .reveal { opacity: 0; transform: translateY(16px); transition: opacity 600ms var(--ease), transform 600ms var(--ease); }
+  .js .reveal { opacity: 0; transform: translateY(14px); transition: opacity 560ms var(--ease), transform 560ms var(--ease); }
   .js .reveal.in { opacity: 1; transform: none; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
@@ -362,11 +356,15 @@
 <header class="top" id="top">
   <nav>
     <a class="brand" href="#"><img src="images/icon.png" alt="">Utter</a>
-    <a class="link" href="#how">Dictation</a>
-    <a class="link" href="#models">Models</a>
+    <a class="link" href="#dictation">Dictation</a>
     <a class="link" href="#meetings">Meetings</a>
-    <a class="link" href="#open-source">Open source</a>
-    <a class="btn small" href="#download">Download</a>
+    <a class="link" href="#models">Models</a>
+    <a class="link gh-link" href="#open-source"><svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Open source</a>
+    <button class="theme" id="theme" type="button" aria-label="Switch to dark theme">
+      <svg class="moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7Z"/></svg>
+      <svg class="sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6 16 16M4 16l1.4-1.4M14.6 5.4 16 4"/></svg>
+    </button>
+    <a class="btn small" href="#download"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12"/></svg><span class="lv"><i></i><i></i><i></i><i></i></span></span>Download</a>
   </nav>
 </header>
 
@@ -374,126 +372,78 @@
   <section class="hero" id="hero">
     <div class="container">
       <h1>Say it. <span class="wave" aria-hidden="true"><i style="--h:42%;--d:0ms"></i><i style="--h:86%;--d:90ms"></i><i style="--h:62%;--d:180ms"></i><i style="--h:100%;--d:60ms"></i><i style="--h:52%;--d:150ms"></i></span> We'll write it down.</h1>
-      <p class="sub">Hold a key in any app and talk. Your words land where the cursor is, in the right tone for that app.</p>
-      <a class="btn" href="#download" data-download><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12"/></svg><span data-download-label>Download for Mac</span></a>
-      <p class="meta">Free and <a href="#open-source">open source</a>. For Mac and Windows. Speech runs on your computer.</p>
+      <p class="sub">Hold a key in any app and talk. Utter types your words where the cursor is, with the ums taken out and the punctuation put in.</p>
+      <div class="ctas">
+        <a class="btn" href="downloads/Utter-macos-arm64.dmg" data-os="mac" download><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12"/></svg><span class="lv"><i></i><i></i><i></i><i></i></span></span>Download for Mac</a>
+        <a class="btn ghost" href="downloads/Utter-windows-x64.zip" data-os="win" download><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12"/></svg><span class="lv"><i></i><i></i><i></i><i></i></span></span>Download for Windows</a>
+      </div>
+      <p class="meta">Free and <a href="#open-source">open source</a> · Mac and Windows · Runs on your computer</p>
 
-      <div class="stage" id="dictation" aria-label="Try it: hold the key to dictate">
-        <div class="stage-bar">
+      <div class="demo" aria-label="Try it: hold the key to dictate">
+        <div class="demo-bar">
           <div class="seg" role="radiogroup" aria-label="App you're typing in">
             <input type="radio" name="app" id="app-slack" value="slack" checked><label for="app-slack">Slack</label>
             <input type="radio" name="app" id="app-mail" value="mail"><label for="app-mail">Mail</label>
             <input type="radio" name="app" id="app-chat" value="chat"><label for="app-chat">ChatGPT</label>
             <input type="radio" name="app" id="app-code" value="code"><label for="app-code">VS Code</label>
           </div>
-          <div class="tone" aria-live="polite">Tone: <b id="tone-name">Clean</b></div>
+          <div class="tone" aria-live="polite">Utter writes it as <b id="tone-name">a clean message</b></div>
         </div>
-        <div class="target">
-          <div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span id="win-title">Slack · #launch</span></div>
-          <div class="doc">
-            <div class="context" id="win-context"><b>Priya</b> Are we still good for Wednesday?</div>
-            <div class="field" id="field" aria-live="polite"><span class="placeholder">Message #launch</span></div>
+        <div class="desk">
+          <div class="window">
+            <div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span id="win-title">Slack · #launch</span></div>
+            <div class="doc">
+              <div class="context" id="win-context"><b>John</b> Are we still good for Wednesday?</div>
+              <div class="field" id="field" aria-live="polite"><span class="placeholder">Message #launch</span></div>
+            </div>
           </div>
+          <p class="heard" id="heard" aria-hidden="true"><span></span></p>
+          <div class="pill" id="pill" data-phase="idle" aria-hidden="true"><span class="dot"></span><span class="label" id="pill-label">Ready</span><span class="bars" id="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
         </div>
-        <div class="controls">
-          <button class="key" id="key" type="button">Hold <span data-key-name>Right ⌘</span> to talk</button>
-          <div class="pill"><span class="dot"></span><span class="heard" id="heard"><span>Press and hold the key. Utter listens while you hold it.</span></span></div>
+        <div class="demo-foot">
+          <button class="key" id="key" type="button">Hold <kbd data-key-name>Right ⌘</kbd> to talk</button>
+          <span class="hint" id="hint">or press it on your keyboard</span>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="band" id="how" aria-labelledby="how-h">
+  <section class="band alt" id="dictation" aria-labelledby="dict-h">
     <div class="container">
       <div class="head reveal">
-        <h2 id="how-h">Works in every app you type in</h2>
-        <p class="lede">Slack, your editor, a terminal, a browser. No plugins, nothing to set up per app.</p>
+        <h2 id="dict-h">Dictation that cleans up after you</h2>
+        <p class="lede">Most people speak about three times faster than they type. Utter drops the filler words and false starts, and adds punctuation, so the text is ready to send.</p>
       </div>
-      <ol class="steps reveal">
-        <li><h3>Hold your key</h3><p>Right <span data-key-short>⌘</span> by default. Double-tap it to keep listening hands-free.</p></li>
-        <li><h3>Talk</h3><p>Words are typed phrase by phrase as you pause, so there's no waiting at the end.</p></li>
-        <li><h3>Let go</h3><p>The text lands where your cursor is, written in the tone that suits the app.</p></li>
-      </ol>
-      <div class="head reveal">
-        <h2>The right tone in every app</h2>
-        <p class="lede">Change the rule for any app, or turn AI polish off and keep every word exactly as you said it.</p>
-      </div>
-      <div class="rows reveal">
-        <div class="row"><div class="name">Clean<span>Slack, Messages, Discord</span></div><p>Drops the ums, fixes punctuation, keeps your voice.</p></div>
-        <div class="row"><div class="name">Email<span>Mail, Outlook, Superhuman</span></div><p>A greeting, short paragraphs and a sign-off, ready to send.</p></div>
-        <div class="row"><div class="name">AI prompt<span>ChatGPT, Claude, Perplexity</span></div><p>Turns a ramble into a clear request with the context spelled out.</p></div>
-        <div class="row"><div class="name">Commit message<span>VS Code, Terminal, Xcode</span></div><p>A short summary line, then the why.</p></div>
-        <div class="row"><div class="name">Voice commands<span>Anywhere</span></div><p>Select text and say “make this friendlier” or “translate to Spanish”. Say “new paragraph” or “scratch that” while you talk.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="band alt" id="models" aria-labelledby="models-h">
-    <div class="container">
-      <div class="head reveal">
-        <h2 id="models-h">Your choice of model, or your own</h2>
-        <p class="lede">Whisper runs on your computer out of the box, on the graphics card when there is one. Switch to a cloud service whenever you like, or point Utter at a model you host.</p>
-      </div>
-      <div class="models">
-        <div class="panel reveal">
-          <h3>On this computer</h3>
-          <p>One click to download. Works offline. Nothing leaves your machine.</p>
-          <table class="mtable">
-            <thead><tr><th>Whisper model</th><th class="num">Size</th><th class="note">Good for</th></tr></thead>
-            <tbody>
-              <tr><td>Tiny</td><td class="num">75 MB</td><td class="note">Instant and rough. Older machines.</td></tr>
-              <tr><td>Base<span class="default">Default</span></td><td class="num">142 MB</td><td class="note">Fast and decent. Great for dictation.</td></tr>
-              <tr><td>Small</td><td class="num">466 MB</td><td class="note">Noticeably more accurate, still quick.</td></tr>
-              <tr><td>Large v3 Turbo, compressed</td><td class="num">547 MB</td><td class="note">Best accuracy per GB. Meetings.</td></tr>
-              <tr><td>Large v3 Turbo</td><td class="num">1.6 GB</td><td class="note">Top quality, with RAM to spare.</td></tr>
-            </tbody>
-          </table>
-          <p style="margin:var(--s-4) 0 0">Base and Small come in English and 99-language versions.</p>
+      <div class="grid2 reveal">
+        <div>
+          <h3>Works in every app</h3>
+          <p>Slack, Gmail, Notion, your editor, a terminal. Utter types the text in like a keyboard would, so there are no plugins to install.</p>
         </div>
-        <div class="stack">
-          <div class="panel reveal">
-            <h3>Cloud speech-to-text</h3>
-            <p>Bring a key. It stays in your system keychain.</p>
-            <ul class="names">
-              <li><b>Groq</b><span>Whisper large-v3 Turbo, very fast, generous free tier</span></li>
-              <li><b>OpenAI</b><span>gpt-4o-transcribe and Whisper</span></li>
-              <li><b>OpenRouter</b><span>Audio-capable models such as Gemini 2.5 Flash</span></li>
-              <li><b>Hugging Face</b><span>Any hosted speech model</span></li>
-            </ul>
-          </div>
-          <div class="panel reveal">
-            <h3>AI polish and meeting notes</h3>
-            <p>Pick any model the service offers.</p>
-            <ul class="names">
-              <li><b>OpenRouter</b><span>Hundreds of models, including free ones</span></li>
-              <li><b>OpenAI, Groq</b><span>GPT and Llama models</span></li>
-              <li><b>Ollama</b><span>Local models such as Llama 3.2, fully offline</span></li>
-            </ul>
-          </div>
-          <div class="panel custom reveal">
-            <h3>Bring your own model</h3>
-            <ul class="names">
-              <li><b>Any Whisper</b><span>Paste a Hugging Face repo or a download link to a ggml model, such as Distil-Whisper</span></li>
-              <li><b>Your server</b><span>Any OpenAI-compatible endpoint, for speech or for text</span></li>
-            </ul>
-          </div>
+        <div>
+          <h3>Text appears while you talk</h3>
+          <p>Each phrase is typed as soon as you pause, so there's no wait when you let go of the key.</p>
+        </div>
+        <div>
+          <h3>The right tone for each app</h3>
+          <p>Utter checks which app you're in and formats the text for it. You can change these rules, or turn polishing off and keep every word as you said it.</p>
+          <dl class="tones"><dt>Slack, Messages</dt><dd>Clean and casual</dd><dt>Mail, Outlook</dt><dd>A proper email</dd><dt>ChatGPT, Claude</dt><dd>A clear prompt</dd><dt>VS Code, Terminal</dt><dd>A commit message</dd></dl>
+        </div>
+        <div>
+          <h3>Edit with your voice</h3>
+          <p>Select some text, hold the key and say what to change. While dictating, say “new paragraph” or “scratch that”. Double-tap the key to keep it listening without holding.</p>
+          <div class="examples"><q class="say">make this friendlier</q><q class="say">turn this into bullets</q><q class="say">translate to Spanish</q></div>
         </div>
       </div>
     </div>
   </section>
 
   <section class="band" id="meetings" aria-labelledby="meet-h">
-    <div class="container split">
-      <div class="sticky reveal">
+    <div class="container">
+      <div class="head center reveal">
         <h2 id="meet-h">Meeting notes that build on yours</h2>
-        <p class="lede">Jot rough points while you talk. When the meeting ends, Utter writes clean notes that expand them with detail from the transcript.</p>
-        <ul class="points">
-          <li><h3>Both sides of the call</h3><p>Your microphone is “Me” and your computer's audio is “Them”. No bot joins the call.</p></li>
-          <li><h3>Templates</h3><p>Standup, 1:1, customer call, interview, user research, lecture and more.</p></li>
-          <li><h3>Every to-do in one place</h3><p>Open action items from all your meetings, next to what's coming up on your calendar.</p></li>
-        </ul>
+        <p class="lede">Type a few rough points during the call. Afterwards, Utter writes up the notes, filling in the details from the transcript.</p>
       </div>
-      <div class="appwin reveal" role="img" aria-label="Utter's meeting notes for a weekly team sync: updates, decisions and action items">
+      <div class="appwin reveal" role="img" aria-label="Utter's meeting notes for a weekly team sync, with updates, decisions and action items">
         <div class="titlebar"><i></i><i></i><i></i></div>
         <div class="body">
           <div class="side">
@@ -511,112 +461,195 @@
             <div class="item on"><b>Weekly team sync</b><span>10:30 · 22 min</span></div>
             <div class="item"><b>Product ideas</b><span>09:15 · 7 min</span></div>
             <div class="day">Yesterday</div>
-            <div class="item"><b>1:1 with Priya</b><span>11:30 · 25 min</span></div>
+            <div class="item"><b>1:1 with John</b><span>11:30 · 25 min</span></div>
             <div class="item"><b>Acme pricing review</b><span>15:00 · 31 min</span></div>
           </div>
           <div class="notes">
-            <div class="crumb">Team · 22 min · With Priya, Marco and Lee</div>
+            <div class="crumb">Team meeting · 22 min · John, Marco, Lee and you</div>
             <div class="title">Weekly team sync</div>
             <div class="tabs"><span class="on">Notes</span><span>My notes</span><span>Transcript</span><span>Ask</span></div>
             <h4>Updates</h4>
             <ul>
-              <li>Release on track for Thursday; QA signed off on the billing fixes.</li>
-              <li>Postgres 16 upgrade is the main migration risk: no production changes without a runbook.</li>
+              <li><span class="mine">Release on track for Thursday</span>; QA signed off on the billing fixes yesterday.</li>
+              <li><span class="mine">Postgres 16 upgrade is the risk</span>: no production changes until there's a runbook.</li>
             </ul>
             <h4>Decisions</h4>
             <ul>
-              <li>Demo moves to Wednesday (Lee is out Friday).</li>
-              <li>On-call rotation is two weeks each: Priya first, then Marco.</li>
+              <li><span class="mine">Demo moves to Wednesday</span>, since Lee is out on Friday.</li>
+              <li>On-call is two weeks each: John first, then Marco.</li>
             </ul>
             <h4>Action items</h4>
             <ul class="todo">
-              <li>You: write the PostgreSQL upgrade runbook (draft by Monday)</li>
-              <li>Marco + Priya: fix the flaky retry test before the demo</li>
+              <li>You: write the Postgres upgrade runbook, draft by Monday</li>
+              <li>Marco and John: fix the flaky retry test before the demo</li>
             </ul>
             <div class="askbar">Ask about this meeting, like “what did we promise?”</div>
           </div>
         </div>
       </div>
+      <div class="points reveal">
+        <div><h3>No bot joins the call</h3><p>Utter records your microphone and your computer's sound on your own machine, so it works with Zoom, Meet, Teams or any other app.</p></div>
+        <div><h3>Your points stand out</h3><p>Lines that came from your own notes are shown in green, so you can tell them apart from what Utter added.</p></div>
+        <div><h3>Templates for any meeting</h3><p>Standup, 1:1, sales call, interview, user research, lecture, or one you write yourself.</p></div>
+      </div>
     </div>
   </section>
 
   <section class="band alt" aria-labelledby="ask-h">
-    <div class="container">
-      <div class="head reveal">
-        <h2 id="ask-h">Ask all your meetings at once</h2>
-        <p class="lede">Every answer says which meeting it came from, so you can check the transcript.</p>
-      </div>
+    <div class="container ask">
       <div class="reveal">
+        <h2 id="ask-h">Ask every meeting you've had</h2>
+        <p class="lede">Ask a question and Utter searches all your notes and transcripts. Each answer says which meeting it came from.</p>
         <div class="qs" role="radiogroup" aria-label="Pick a question">
-          <input type="radio" name="q" id="q1" value="0" checked><label for="q1">What did I promise Priya?</label>
+          <input type="radio" name="q" id="q1" value="0" checked><label for="q1">What did I promise John?</label>
           <input type="radio" name="q" id="q2" value="1"><label for="q2">When is the launch?</label>
           <input type="radio" name="q" id="q3" value="2"><label for="q3">What did Acme push back on?</label>
         </div>
-        <div class="answer" id="answer" aria-live="polite"></div>
+      </div>
+      <div class="answer reveal" id="answer" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="band" id="models" aria-labelledby="models-h">
+    <div class="container">
+      <div class="head reveal">
+        <h2 id="models-h">Choose your speech model</h2>
+        <p class="lede">Whisper comes with Utter and runs offline on your graphics card. You can also run Parakeet-based Phonon on your computer, use a cloud service, or load a model of your own.</p>
+      </div>
+      <div class="engine reveal">
+        <div class="engine-top">
+          <div class="seg" role="radiogroup" aria-label="Where speech is recognised">
+            <input type="radio" name="eng" id="eng-local" value="local" checked><label for="eng-local">On your computer</label>
+            <input type="radio" name="eng" id="eng-cloud" value="cloud"><label for="eng-cloud">Cloud</label>
+            <input type="radio" name="eng" id="eng-own" value="own"><label for="eng-own">Your own</label>
+          </div>
+          <p id="eng-note">Free and offline</p>
+        </div>
+        <div class="panes">
+        <div class="engine-pane" id="pane-local">
+          <table class="mtable">
+            <thead><tr><th>Whisper model</th><th class="num">Download</th><th class="note">Best for</th></tr></thead>
+            <tbody>
+              <tr><td>Tiny</td><td class="num">75 MB</td><td class="note">Older or slower computers</td></tr>
+              <tr><td>Base<span class="default">Default</span></td><td class="num">142 MB</td><td class="note">Everyday dictation, fast on any recent machine</td></tr>
+              <tr><td>Small</td><td class="num">466 MB</td><td class="note">Fewer mistakes, still quick</td></tr>
+              <tr><td>Large v3 Turbo, compact</td><td class="num">547 MB</td><td class="note">Meetings and accents; the best accuracy for its size</td></tr>
+              <tr><td>Large v3 Turbo</td><td class="num">1.6 GB</td><td class="note">The highest quality, if you have memory to spare</td></tr>
+            </tbody>
+          </table>
+          <p class="fine">Base and Small come in English-only and 99-language versions. Each one downloads with a click, and you can switch at any time.</p>
+          <h3 class="more-h">More engines on your computer</h3>
+          <ul class="provs">
+            <li><b>Phonon</b><span>Fermion Research's models built on NVIDIA Parakeet, about 160 MB. Very fast and accurate in English; version 2.5 also comes in a multilingual version. Install Fermion once and Utter starts it when needed.</span></li>
+            <li><b>Nemotron</b><span>NVIDIA's streaming model, run with sherpa-onnx, which types each word as you say it. Experimental: you build Utter with it turned on.</span></li>
+          </ul>
+        </div>
+        <div class="engine-pane off" id="pane-cloud" aria-hidden="true">
+          <div class="cols">
+            <div>
+              <h3>Speech to text</h3>
+              <ul class="provs">
+                <li><b>Groq</b><span>Whisper Large v3 Turbo. Very fast, with a generous free tier.</span></li>
+                <li><b>OpenAI</b><span>gpt-4o-transcribe and gpt-4o-mini-transcribe.</span></li>
+                <li><b>OpenRouter</b><span>Audio models such as Gemini 2.5 Flash.</span></li>
+                <li><b>Hugging Face</b><span>Hosted Whisper and other speech models.</span></li>
+                <li><b>Any server</b><span>Anything with an OpenAI-style API, such as a Parakeet or faster-whisper server.</span></li>
+              </ul>
+            </div>
+            <div>
+              <h3>Polishing, notes and Ask</h3>
+              <ul class="provs">
+                <li><b>OpenRouter</b><span>Hundreds of models, free ones included. The default.</span></li>
+                <li><b>OpenAI</b><span>GPT models such as gpt-4o-mini.</span></li>
+                <li><b>Groq</b><span>Llama 3.3 70B and others, very fast.</span></li>
+                <li><b>Ollama</b><span>Llama 3.2 or any local model, fully offline.</span></li>
+              </ul>
+            </div>
+          </div>
+          <p class="fine">You bring the key, and it stays in your Mac's Keychain or Windows Credential Manager.</p>
+        </div>
+        <div class="engine-pane off" id="pane-own" aria-hidden="true">
+          <div class="cols">
+            <div>
+              <h3>Any Whisper model</h3>
+              <p class="lede">Paste a Hugging Face repository and file name, or a link to any ggml Whisper model, such as Medium or a version tuned for your language. Utter downloads it and runs it like the others.</p>
+              <div class="mock-field"><span>Hugging Face repo or link</span><code>ggerganov/whisper.cpp · ggml-medium.en.bin</code></div>
+            </div>
+            <div>
+              <h3>Your own server</h3>
+              <p class="lede">Use any server with an OpenAI-style API for speech, writing or both, such as Parakeet or faster-whisper on your own GPU, LM Studio, or a company gateway.</p>
+              <div class="mock-field"><span>Server address</span><code>http://localhost:8000/v1</code></div>
+            </div>
+          </div>
+        </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="band" id="private" aria-labelledby="private-h">
+  <section class="band alt" id="private" aria-labelledby="private-h">
     <div class="container">
       <div class="head reveal">
         <h2 id="private-h">Your voice stays on your computer</h2>
-        <p class="lede">Utter has no servers of its own. Nothing you say leaves your machine unless you choose an AI service, with your own key.</p>
+        <p class="lede">Utter has no servers and no accounts. Your audio only leaves your computer if you choose a cloud service and give it your own key.</p>
       </div>
       <div class="trio reveal">
-        <div><h3>On-device speech</h3><p>Whisper runs locally and works offline.</p></div>
-        <div><h3>Keys in your keychain</h3><p>API keys live in the macOS Keychain or Windows Credential Manager.</p></div>
-        <div><h3>No account</h3><p>No sign-up and no tracking. Your dictations and meetings are files in your own folder.</p></div>
+        <div><h3>Speech recognised locally</h3><p>Whisper runs on your own computer and works with the Wi-Fi off.</p></div>
+        <div><h3>Keys kept by your system</h3><p>API keys live in the Mac Keychain or Windows Credential Manager, never in a plain file.</p></div>
+        <div><h3>Your files, your folder</h3><p>Dictations, recordings and notes are ordinary files you can open, back up or delete.</p></div>
       </div>
     </div>
   </section>
 
-  <section class="band alt" id="open-source" aria-labelledby="oss-h">
+  <section class="band invert" id="open-source" aria-labelledby="oss-h">
     <div class="container oss">
       <div class="reveal">
-        <h2 id="oss-h">Open source, MIT licensed</h2>
-        <p class="lede">Read every line that touches your voice. Build it yourself, change it, ship your own version.</p>
+        <h2 id="oss-h">Open source and MIT licensed</h2>
+        <p class="lede">All of Utter's code is on GitHub. You can check how it handles your audio, build it yourself, or change it.</p>
         <ul class="facts">
-          <li>Written in Rust, with a native Slint interface. No Electron, no web view.</li>
-          <li>Speech by whisper.cpp, on Metal, Vulkan or CUDA.</li>
-          <li>One codebase for Mac and Windows.</li>
+          <li><b>Written in Rust</b><span>With a native Slint interface rather than a web view. A 15 MB download that sits at about 170 MB of memory and next to no CPU while it waits for you.</span></li>
+          <li><b>Runs on your graphics card</b><span>whisper.cpp with Metal on a Mac, and Vulkan or CUDA on Windows.</span></li>
+          <li><b>One codebase</b><span>The Mac and Windows apps are built from the same code and released together.</span></li>
         </ul>
-        <a class="link-accent" href="https://github.com/kaushik-3009/utter">Source on GitHub →</a>
+        <a class="link-accent gh-link" href="https://github.com/kaushik-3009/utter"><svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Source on GitHub</a>
       </div>
-      <div class="code reveal" aria-label="Build Utter from source"><span class="c"># Build it yourself (Rust and CMake)</span>
-git clone https://github.com/kaushik-3009/utter
-cd utter
-<span class="c"># Mac, on the graphics card</span>
-./scripts/bundle-macos.sh
+      <div class="code reveal" role="img" aria-label="Commands to build Utter from source"><span class="c"># Needs Rust and CMake</span>
+<span class="p">$ </span>git clone https://github.com/kaushik-3009/utter
+<span class="p">$ </span>cd utter
+
+<span class="c"># Mac: builds and installs Utter.app</span>
+<span class="p">$ </span>./scripts/bundle-macos.sh
+
 <span class="c"># Windows</span>
-.\scripts\build-windows.ps1</div>
+<span class="p">&gt; </span>.\scripts\build-windows.ps1</div>
     </div>
   </section>
 
   <section class="band" aria-labelledby="faq-h">
-    <div class="container">
-      <div class="head reveal"><h2 id="faq-h">Questions</h2></div>
+    <div class="container faqwrap">
+      <div class="reveal"><h2 id="faq-h">Questions</h2></div>
       <div class="faq reveal">
-        <details><summary>Does it work offline?</summary><p>Yes. Speech-to-text runs on your computer with Whisper. Only AI polish, meeting notes and Ask need a service, and they're optional. Ollama keeps those offline too.</p></details>
-        <details><summary>Does a bot join my calls?</summary><p>No. Utter records your microphone and your computer's audio on your own machine, so it works with Zoom, Meet, Teams or anything else without adding anyone to the call.</p></details>
-        <details><summary>Which languages does it understand?</summary><p>Whisper detects the language on its own, and you can pin one in Settings. English models are the fastest; the multilingual ones cover 99 languages.</p></details>
-        <details><summary>What does it cost?</summary><p>Nothing. Utter is free and open source. If you choose a paid AI service, you pay that service directly for what you use.</p></details>
-        <details><summary>What do I need?</summary><p>A Mac with Apple silicon and macOS 12 or later (14.6 to record a call's audio), or a 64-bit Windows 10 or 11 PC.</p></details>
+        <details><summary>Is it really free?</summary><p>Yes. Utter is free and open source, with no account, trial or upgrade. If you choose a paid cloud service, you pay that service directly for what you use.</p></details>
+        <details><summary>Does it work offline?</summary><p>Dictation does: Whisper runs on your computer. Polishing, meeting notes and Ask need a language model, either a cloud one or Ollama running on your own machine.</p></details>
+        <details><summary>Do I need an API key?</summary><p>Not to dictate. For polishing and meeting notes, a free OpenRouter key works, or you can run Ollama and stay offline.</p></details>
+        <details><summary>Does a bot join my calls?</summary><p>No. Utter records your microphone and your computer's sound on your own machine, so nobody else is added to the call.</p></details>
+        <details><summary>Which languages does it understand?</summary><p>The multilingual models cover 99 languages and detect them on their own, or you can pin one in Settings. The English-only models are a little faster and more accurate in English.</p></details>
+        <details><summary>What do I need?</summary><p>A Mac with Apple silicon and macOS 12 or later (14.6 to record a call's sound), or a 64-bit PC with Windows 10 or 11. An 8 GB machine is plenty: Utter is developed on an 8 GB MacBook Air.</p></details>
       </div>
     </div>
   </section>
 
   <section class="band alt get" id="download" aria-labelledby="get-h">
     <div class="container">
-      <h2 id="get-h" class="reveal">Talk instead of type.</h2>
-      <p class="lede">Free for Mac and Windows.</p>
+      <h2 id="get-h" class="reveal">Talk instead of typing.</h2>
+      <p class="lede">Free for Mac and Windows. Set up in about a minute.</p>
       <div class="seg" role="radiogroup" aria-label="Your computer">
         <input type="radio" name="os" id="os-mac" value="mac" checked><label for="os-mac">Mac</label>
         <input type="radio" name="os" id="os-win" value="win"><label for="os-win">Windows</label>
       </div>
-      <div><a class="btn" href="#" data-download download><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12"/></svg><span data-download-label>Download for Mac</span></a></div>
+      <div><a class="btn" href="#" data-download download><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12"/></svg><span class="lv"><i></i><i></i><i></i><i></i></span></span><span data-download-label>Download for Mac</span></a></div>
       <p class="info" id="info"></p>
-      <p class="first" id="first"></p>
+      <div class="first" id="first"></div>
     </div>
   </section>
 </main>
@@ -624,21 +657,39 @@ cd utter
 <footer>
   <div class="container">
     <span class="brand">Utter</span>
-    <nav><a href="#models">Models</a><a href="#open-source">Open source</a><a href="https://github.com/kaushik-3009/utter">GitHub</a></nav>
-    <span>MIT licensed. Built in Rust.</span>
+    <nav><a href="#dictation">Dictation</a><a href="#meetings">Meetings</a><a href="#models">Models</a><a class="gh-link" href="https://github.com/kaushik-3009/utter"><svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a></nav>
+    <span>MIT licensed · Built in Rust</span>
   </div>
 </footer>
 
 <script>
 (() => {
-  // The downloads are served by this site (site/downloads).
+  const root = document.documentElement;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- Theme: light unless you pick dark ----
+  const themeBtn = document.getElementById("theme");
+  const isDark = () => root.dataset.theme === "dark";
+  function syncTheme() {
+    const dark = isDark();
+    themeBtn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#1c1a17" : "#f7f4ee";
+  }
+  themeBtn.addEventListener("click", () => {
+    root.dataset.theme = isDark() ? "light" : "dark";
+    try { localStorage.setItem("utter-theme", root.dataset.theme); } catch (e) {}
+    syncTheme();
+  });
+  syncTheme();
+
+  // ---- Downloads, served from this site ----
   const FILES = {
-    mac: { href: "downloads/Utter-macos-arm64.dmg", label: "Download for Mac", key: "Right ⌘", short: "⌘",
-      info: "Version 0.2.0 · Apple silicon · macOS 12 or later · 15\u00a0MB",
-      first: "<b>First launch:</b> drag Utter to Applications and open it. If macOS says it can't check the app, open System Settings → Privacy &amp; Security and choose Open Anyway. Then allow the microphone, and turn Utter on under Accessibility so it can type for you." },
-    win: { href: "downloads/Utter-windows-x64.zip", label: "Download for Windows", key: "Right Alt", short: "Alt",
-      info: "Version 0.1.4 · Windows 10 or 11, 64-bit · 11\u00a0MB",
-      first: "<b>First launch:</b> unzip it anywhere and run Utter.exe. If SmartScreen warns about an unknown publisher, choose More info, then Run anyway." },
+    mac: { href: "downloads/Utter-macos-arm64.dmg", label: "Download for Mac", key: "Right ⌘",
+      info: "Version 0.2.0 · Apple silicon · macOS 12 or later · 15 MB",
+      first: "<b>Getting started on a Mac</b><ol><li>Open the download and drag Utter to Applications.</li><li>Open Utter. If macOS says it can't check the app, go to System Settings → Privacy &amp; Security and choose Open Anyway.</li><li>Allow the microphone, and turn Utter on under Accessibility so it can type for you.</li></ol>" },
+    win: { href: "downloads/Utter-windows-x64.zip", label: "Download for Windows", key: "Right Alt",
+      info: "Version 0.1.4 · Windows 10 or 11, 64-bit · 11 MB",
+      first: "<b>Getting started on Windows</b><ol><li>Unzip the download anywhere, such as your Documents folder.</li><li>Run Utter.exe. If SmartScreen warns about an unknown publisher, choose More info, then Run anyway.</li><li>Hold Right Alt in any app and talk.</li></ol>" },
   };
   const guess = /Win/i.test(navigator.userAgentData?.platform || navigator.platform || "") ? "win" : "mac";
   function setOs(os) {
@@ -646,49 +697,58 @@ cd utter
     document.querySelectorAll("[data-download]").forEach(a => a.href = f.href);
     document.querySelectorAll("[data-download-label]").forEach(s => s.textContent = f.label);
     document.querySelectorAll("[data-key-name]").forEach(s => s.textContent = f.key);
-    document.querySelectorAll("[data-key-short]").forEach(s => s.textContent = f.short);
     document.getElementById("info").textContent = f.info;
     document.getElementById("first").innerHTML = f.first;
     document.getElementById(os === "mac" ? "os-mac" : "os-win").checked = true;
   }
   document.querySelectorAll('input[name="os"]').forEach(r => r.addEventListener("change", () => setOs(r.value)));
   setOs(guess);
+  if (guess === "win") {
+    const [mac, win] = ["mac", "win"].map(o => document.querySelector(`.ctas [data-os="${o}"]`));
+    mac.classList.add("ghost"); win.classList.remove("ghost"); win.after(mac);
+  }
 
   const top = document.getElementById("top");
   const onScroll = () => top.classList.toggle("scrolled", scrollY > 16);
   addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
   // ---- Dictation demo ----
-  const SPOKEN = "um so I think we should uh push the launch to Thursday because the billing fixes aren't done yet and QA needs another day";
+  const SPOKEN = "um so I think we should uh push the launch to Thursday because the billing fixes aren't done yet and QA needs like another day";
   const APPS = {
-    slack: { tone: "Clean", title: "Slack · #launch", context: "<b>Priya</b> Are we still good for Wednesday?", placeholder: "Message #launch",
+    slack: { tone: "a clean message", title: "Slack · #launch", context: "<b>John</b> Are we still good for Wednesday?", placeholder: "Message #launch",
       out: "I think we should push the launch to Thursday. The billing fixes aren't done yet, and QA needs another day." },
-    mail: { tone: "Email", title: "Mail · Re: Launch date", context: "<b>To</b> Launch team", placeholder: "Write your reply",
+    mail: { tone: "an email", title: "Mail · Re: Launch date", context: "<b>To</b> Launch team", placeholder: "Write your reply",
       out: "Hi team,\n\nI'd like to move the launch to Thursday. The billing fixes aren't finished yet, and QA needs one more day.\n\nThanks," },
-    chat: { tone: "AI prompt", title: "ChatGPT", context: "<b>New chat</b>", placeholder: "Ask anything",
-      out: "Draft a short message to my team moving our launch from Wednesday to Thursday.\nReasons: the billing fixes aren't finished, and QA needs one more day.\nKeep it friendly and under 60 words." },
-    code: { tone: "Commit message", title: "VS Code · Source Control", context: "<b>main</b> 3 changes staged", placeholder: "Message (⌘Enter to commit)",
+    chat: { tone: "a prompt", title: "ChatGPT", context: "<b>New chat</b>", placeholder: "Ask anything",
+      out: "Write a short message to my team moving our launch from Wednesday to Thursday.\nReasons: the billing fixes aren't finished, and QA needs one more day.\nKeep it friendly and under 60 words." },
+    code: { tone: "a commit message", title: "VS Code · Source Control", context: "<b>main</b> 3 changes staged", placeholder: "Message (⌘Enter to commit)",
       out: "Move launch to Thursday\n\nThe billing fixes aren't finished and QA needs one more day." },
   };
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const hero = document.getElementById("hero");
   const key = document.getElementById("key");
   const field = document.getElementById("field");
   const heard = document.getElementById("heard");
-  let app = "slack", run = 0, playing = false;
-  const idle = "<span>Press and hold the key. Utter listens while you hold it.</span>";
+  const pill = document.getElementById("pill");
+  const pillLabel = document.getElementById("pill-label");
+  const bars = [...document.querySelectorAll("#bars i")];
+  if (matchMedia("(hover: none)").matches) document.getElementById("hint").textContent = "Press and hold the button";
+  let app = "slack", run = 0, playing = false, meter = 0;
 
+  function setPhase(phase, label) {
+    pill.dataset.phase = phase; pillLabel.textContent = label;
+    clearInterval(meter);
+    if (phase === "listening" && !reduce) meter = setInterval(() => bars.forEach(b => b.style.height = (18 + Math.random() * 82) + "%"), 90);
+    else bars.forEach(b => b.style.height = "15%");
+  }
   function showApp() {
     const a = APPS[app];
     document.getElementById("tone-name").textContent = a.tone;
     document.getElementById("win-title").textContent = a.title;
     document.getElementById("win-context").innerHTML = a.context;
     field.innerHTML = `<span class="placeholder">${a.placeholder}</span>`;
-    heard.innerHTML = idle;
+    heard.classList.remove("on");
+    setPhase("idle", "Ready");
   }
-  document.querySelectorAll('input[name="app"]').forEach(r => r.addEventListener("change", () => {
-    app = r.value; run++; playing = false; hero.classList.remove("listening"); key.classList.remove("down"); showApp();
-  }));
   const sleep = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
 
   async function play() {
@@ -696,45 +756,64 @@ cd utter
     playing = true;
     const id = ++run, a = APPS[app];
     hero.classList.add("listening");
+    setPhase("listening", "Listening");
     field.textContent = "";
+    heard.classList.add("on");
     const said = [];
     for (const w of SPOKEN.split(" ")) {
       if (id !== run) return;
       said.push(w);
-      heard.innerHTML = `<span>${said.join(" ")}</span>`;
-      await sleep(w.length > 4 ? 150 : 115);
+      heard.firstChild.textContent = "“" + said.join(" ") + "”";
+      await sleep(w.length > 4 ? 150 : 110);
     }
+    if (id !== run) return;
     hero.classList.remove("listening"); key.classList.remove("down");
-    heard.innerHTML = `<span>Writing it as ${a.tone.toLowerCase()}…</span>`;
-    await sleep(380);
+    setPhase("writing", "Writing…");
+    await sleep(420);
     for (const p of a.out.match(/[^.,\n]+[.,]?\n*|\n+/g) || [a.out]) {
       if (id !== run) return;
       field.querySelector(".caret")?.remove();
       const s = document.createElement("span"); s.className = "fresh"; s.textContent = p; field.append(s);
       const c = document.createElement("span"); c.className = "caret"; field.append(c);
-      await sleep(170);
+      await sleep(160);
     }
-    heard.innerHTML = "<span>Done. Try another app above.</span>";
+    heard.classList.remove("on");
+    setPhase("idle", "Ready");
     playing = false;
   }
+  function reset() { run++; playing = false; hero.classList.remove("listening"); key.classList.remove("down"); showApp(); }
+  document.querySelectorAll('input[name="app"]').forEach(r => r.addEventListener("change", () => { app = r.value; reset(); setTimeout(play, 250); }));
   key.addEventListener("pointerdown", e => { e.preventDefault(); key.classList.add("down"); play(); });
   ["pointerup", "pointerleave", "pointercancel"].forEach(t => key.addEventListener(t, () => { if (!hero.classList.contains("listening")) key.classList.remove("down"); }));
   key.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); key.classList.add("down"); play(); } });
   addEventListener("keydown", e => { if ((e.code === "MetaRight" || e.code === "AltRight") && !e.repeat) { key.classList.add("down"); play(); } });
   showApp();
+  // Play once by itself when the demo first comes into view.
+  const desk = document.querySelector(".desk");
+  if ("IntersectionObserver" in window) {
+    const once = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { once.disconnect(); setTimeout(play, 700); } }, { threshold: 0.6 });
+    once.observe(desk);
+  }
+
+  // ---- Models ----
+  const NOTES = { local: "Free and offline", cloud: "Uses your own API key", own: "Any Whisper model or OpenAI-style server" };
+  document.querySelectorAll('input[name="eng"]').forEach(r => r.addEventListener("change", () => {
+    ["local", "cloud", "own"].forEach(k => { const p = document.getElementById("pane-" + k), off = k !== r.value; p.classList.toggle("off", off); p.setAttribute("aria-hidden", off); });
+    document.getElementById("eng-note").textContent = NOTES[r.value];
+  }));
 
   // ---- Ask ----
   const ANSWERS = [
-    { q: "What did I promise Priya?", a: [
-      ["Write the PostgreSQL upgrade runbook, with a draft by Monday.", "Weekly team sync"],
-      ["Review her OKR draft before Thursday.", "1:1 with Priya"],
-      ["Send the revised quote to Dana by Friday, with Priya copied.", "Acme pricing review"] ] },
+    { q: "What did I promise John?", a: [
+      ["Write the Postgres upgrade runbook, with a draft by Monday.", "Weekly team sync · today"],
+      ["Review his OKR draft before Thursday.", "1:1 with John · yesterday"],
+      ["Send Dana the revised quote by Friday, with John copied.", "Acme pricing review · yesterday"] ] },
     { q: "When is the launch?", a: [
-      ["Thursday. QA signed off on the billing fixes.", "Weekly team sync"],
-      ["The demo moved to Wednesday because Lee is out Friday.", "Weekly team sync"] ] },
+      ["Thursday. QA signed off on the billing fixes.", "Weekly team sync · today"],
+      ["The demo moved to Wednesday because Lee is out on Friday.", "Weekly team sync · today"] ] },
     { q: "What did Acme push back on?", a: [
-      ["The per-seat price for teams over 50 people.", "Acme pricing review"],
-      ["They want SSO in the base plan, not as an add-on.", "Acme pricing review"] ] },
+      ["The per-seat price for teams over 50 people.", "Acme pricing review · yesterday"],
+      ["They want single sign-on in the base plan, not as an add-on.", "Acme pricing review · yesterday"] ] },
   ];
   const answer = document.getElementById("answer");
   function showAnswer(i) {
@@ -745,7 +824,7 @@ cd utter
   document.querySelectorAll('input[name="q"]').forEach(r => r.addEventListener("change", () => showAnswer(+r.value)));
   showAnswer(0);
 
-  // ---- Reveal on scroll ----
+  // ---- Sections ease in once ----
   const reveals = document.querySelectorAll(".reveal");
   if (reduce || !("IntersectionObserver" in window)) reveals.forEach(el => el.classList.add("in"));
   else {

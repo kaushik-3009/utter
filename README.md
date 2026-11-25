@@ -37,7 +37,7 @@ Utter is a desktop app for Windows and macOS, written in Rust with [Slint](https
 - **Tells the other people apart.** After the call, an on-device speaker model splits "Them" into Speaker 1, Speaker 2, and so on. You can rename each one.
 - **Your notes, plus AI.** Jot rough points while you talk. When you stop, Utter writes clean notes that expand your points with detail from the transcript. Click any line to edit it.
 - **Templates:** general, 1:1, standup, customer call, interview, user research, lecture and brainstorm.
-- **Ask a meeting, or all of them.** For example *"What did I promise Priya?"*. Answers say which meeting each point came from.
+- **Ask a meeting, or all of them.** For example *"What did I promise John?"*. Answers say which meeting each point came from.
 - **Upcoming & to-dos.** Add your calendar's private iCal link (no sign-in needed) to see what's next. Every open action item from your meetings is listed in one place.
 - **Notices calls** in Zoom, Teams, Slack, Discord, Webex and Google Meet, and offers to take notes.
 - Folders, search, playback from any line, re-transcribing with a better model, Markdown and Slack export.
@@ -63,9 +63,14 @@ Utter is a desktop app for Windows and macOS, written in Rust with [Slint](https
 
 ### Everywhere
 - **On your computer, or with your own key.**
-  - Speech to text: Whisper runs on-device with GPU speed-ups (Vulkan on any recent graphics card, CUDA, Apple Metal). You can also use OpenAI, Groq, OpenRouter, Hugging Face, or any OpenAI-style server.
+  - Speech to text on your computer:
+    - **Whisper** (whisper.cpp) with GPU speed-ups (Apple Metal, Vulkan on any recent graphics card, CUDA): Tiny, Base, Small and Large v3 Turbo (full or compressed), in English-only and multilingual versions. Any other ggml Whisper model works too: paste a Hugging Face repo and file name, or a download link.
+    - **Phonon** 2 and 2.5 from Fermion Research, based on NVIDIA Parakeet (about 160 MB, very fast English; 2.5 also comes multilingual). Install Fermion once (`pip install fermion-research torch safetensors soundfile scipy zstandard`) and Utter starts its local server when you pick Phonon.
+    - Experimental: NVIDIA Nemotron streaming through sherpa-onnx, which types words as you speak (`--features streaming`; too slow on most laptop CPUs for now).
+  - Speech to text in the cloud: OpenAI, Groq, OpenRouter or Hugging Face with your own key, or any OpenAI-style server you run (a Parakeet or faster-whisper server, for example).
   - AI writing: OpenRouter (a free model is the default), OpenAI, Groq or Ollama (free and local).
 - **Keys stay safe.** They're kept in Windows Credential Manager or the macOS Keychain, or read from a `.env` file. Each key is sent only to the service it belongs to.
+- **Light on your computer.** Written in Rust with a native interface. Idle with the Tiny model loaded, it uses about 170 MB of memory and next to no CPU. It's developed on an 8 GB MacBook Air.
 - **Lives in the tray / menu bar.** Close the window and your shortcuts keep working. It can also start when you log in.
 
 ## How it works
@@ -223,9 +228,8 @@ That runs the fast logic tests, without the C++ Whisper build. CI runs them on W
 
 ## Status and what's next
 
-Utter is developed and tested on Windows. The macOS port is in progress: the latest code hasn't been compiled on a Mac yet (CI is paused), so expect rough edges there. Next up:
-- **Faster on-device speech.** Try NVIDIA's Parakeet model (it runs in sherpa-onnx, which Utter already uses) and transcribe while you're still holding the key, so the wait after you let go is shorter.
-- **Signed installers and auto-update** (`.msi` and `.dmg`).
-- **Detecting calls on macOS** (Windows only for now).
+Utter runs on Windows and on Apple silicon Macs. The Mac build is signed locally, not yet by Apple, so the first launch needs "Open Anyway". Next up:
+- **Parakeet inside Utter.** Run NVIDIA's Parakeet with sherpa-onnx (which Utter already uses), so it works without Fermion or a separate server.
+- **Signed installers and auto-update** (`.msi`, and a notarized `.dmg`).
 - **Exporting notes** to Notion, Google Docs or a folder of your choice.
 - **Keyboard navigation and screen-reader support** in the custom controls.
