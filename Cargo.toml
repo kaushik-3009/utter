@@ -1,6 +1,7 @@
 [package]
 name = "utter"
 version = "0.2.0"
+license = "MIT"
 edition = "2024"
 description = "Voice dictation and meeting notes for your desktop: on-device Whisper or bring your own key."
 

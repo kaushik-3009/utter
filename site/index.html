@@ -4,232 +4,354 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Utter: talk instead of type</title>
-<meta name="description" content="Hold a key in any app and talk. Utter types your words where the cursor is, and turns meetings into notes. Runs on your own Mac or Windows PC.">
+<meta name="description" content="Hold a key in any app and talk. Utter types your words where the cursor is, and turns meetings into notes. Free and open source for Mac and Windows.">
 <link rel="icon" href="images/icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<link rel="apple-touch-icon" href="images/icon.png">
+<meta name="theme-color" content="#f7f4ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1a17" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://utter-seven.vercel.app/">
+<meta property="og:title" content="Utter: say it, we'll write it down">
+<meta property="og:description" content="Talk instead of type, in any app. Meeting notes that build on yours. Free and open source, and speech runs on your own computer.">
+<meta property="og:image" content="https://utter-seven.vercel.app/images/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/newsreader-latin-400-normal.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/inter-latin-400-normal.ttf" as="font" type="font/ttf" crossorigin>
+<script>document.documentElement.classList.add("js")</script>
 <style>
+  /* The app's own fonts (ui/fonts), self-hosted. */
+  @font-face { font-family: "Newsreader"; src: url(fonts/newsreader-latin-400-normal.ttf) format("truetype"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Newsreader"; src: url(fonts/newsreader-latin-500-normal.ttf) format("truetype"); font-weight: 500; font-display: swap; }
+  @font-face { font-family: "Inter"; src: url(fonts/inter-latin-400-normal.ttf) format("truetype"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Inter"; src: url(fonts/inter-latin-500-normal.ttf) format("truetype"); font-weight: 500; font-display: swap; }
+  @font-face { font-family: "Inter"; src: url(fonts/inter-latin-600-normal.ttf) format("truetype"); font-weight: 600; font-display: swap; }
+
+  /* The app's colours, exactly (ui/theme.slint): warm cream paper and
+     brown-black ink; dark is warm charcoal with cream text. One sage accent. */
   :root {
-    /* Utter's own palette (ui/theme.slint), pushed a little deeper for the web. */
-    --forest: #15241b;
-    --forest-2: #1d3226;
-    --on-forest: #eef2ea;
-    --on-forest-muted: #a9b8ab;
-    --mint: #8cc09c;
-    --paper: #f7f4ee;
-    --paper-2: #efe9de;
+    --bg: #f7f4ee;
+    --sidebar: #f2eee6;
+    --card: #fdfbf7;
+    --card-hi: #efe9de;
+    --field: #fffdf9;
+    --border: #e2dbcf;
+    --border-soft: #e9e3d8;
+    --line: #d8d0c2;
     --ink: #2b2722;
-    --muted: #675e53;
-    --rule: #ddd5c8;
+    --ink-hover: #45403a;
+    --text: #2b2722;
+    --muted: #6f665b;
+    --faint: #8f8476;
     --accent: #3f6b4f;
+    --accent-soft: #3f6b4f1f;
+    --on-ink: #f7f4ee;
     --rec: #d9735c;
+    --shadow: 0 24px 60px -28px #2b272240;
 
     --serif: "Newsreader", Georgia, serif;
     --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --text-heading: clamp(2.125rem, 4.2vw, 3.5rem);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+    /* Three sizes for everything below the headline. */
+    --text-heading: clamp(2rem, 3.6vw, 3rem);
     --text-body: 1.0625rem;
     --text-sm: 0.875rem;
+
+    /* One spacing scale. */
+    --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px;
+    --section: clamp(80px, 10vw, 128px);
+    --container: min(1120px, 100% - 2 * clamp(16px, 4vw, 40px));
+    --radius: 12px;
+    --radius-sm: 8px;
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
-    --page: min(1180px, 100% - 32px);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: #1c1a17;
-      --paper-2: #25221e;
-      --ink: #ece6dc;
-      --muted: #aba294;
-      --rule: #3d3831;
+      --bg: #1c1a17;
+      --sidebar: #181614;
+      --card: #25221e;
+      --card-hi: #2e2a25;
+      --field: #211e1a;
+      --border: #3d3831;
+      --border-soft: #312d27;
+      --line: #48423a;
+      --ink: #efe9df;
+      --ink-hover: #ffffff;
+      --text: #ece6dc;
+      --muted: #a69d90;
+      --faint: #7a7166;
       --accent: #8cc09c;
+      --accent-soft: #8cc09c24;
+      --on-ink: #1c1a17;
+      --rec: #e08670;
+      --shadow: 0 24px 60px -28px #00000099;
     }
   }
+
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; scroll-padding-top: 80px; }
   body {
-    margin: 0;
-    background: var(--paper);
-    color: var(--ink);
+    margin: 0; background: var(--bg); color: var(--text);
     font: 400 var(--text-body)/1.6 var(--sans);
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
-  img { max-width: 100%; display: block; }
   a { color: inherit; }
-  :focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; border-radius: 6px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+  .container { width: var(--container); margin-inline: auto; }
 
-  /* ---------- Header ---------- */
-  .top {
-    position: fixed; inset: 0 0 auto 0; z-index: 10;
-    transition: background-color 200ms var(--ease), box-shadow 200ms var(--ease);
-  }
-  .top.scrolled { background: color-mix(in srgb, var(--forest) 92%, transparent); backdrop-filter: blur(12px); box-shadow: 0 1px 0 #ffffff14; }
-  .top nav {
-    width: var(--page); margin: 0 auto; height: 68px;
-    display: flex; align-items: center; gap: 28px; color: var(--on-forest);
-  }
-  .brand { font: 500 1.75rem/1 var(--serif); text-decoration: none; letter-spacing: -0.01em; margin-right: auto; display: flex; align-items: center; gap: 10px; }
-  .brand img { width: 28px; height: 28px; border-radius: 7px; }
-  .top nav a:not(.brand):not(.btn) { font-size: var(--text-sm); color: var(--on-forest-muted); text-decoration: none; transition: color 160ms var(--ease); }
-  .top nav a:not(.brand):not(.btn):hover { color: var(--on-forest); }
-  @media (max-width: 760px) { .top nav .link { display: none; } }
+  h2 { font: 400 var(--text-heading)/1.08 var(--serif); letter-spacing: -0.02em; margin: 0 0 var(--s-4); }
+  h3 { font: 600 var(--text-body)/1.4 var(--sans); margin: 0 0 var(--s-1); }
+  p { margin: 0; max-width: 62ch; }
+  .lede { color: var(--muted); }
+  .head { margin-bottom: var(--s-7); }
+  section.band { padding-block: var(--section); }
+  section.alt { background: var(--sidebar); border-block: 1px solid var(--border-soft); }
 
+  /* Buttons: the app's ink button. */
   .btn {
-    display: inline-flex; align-items: center; gap: 10px;
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
     font: 600 var(--text-body)/1 var(--sans); text-decoration: none;
-    background: var(--mint); color: #102017; border: 0; cursor: pointer;
-    padding: 16px 26px; border-radius: 999px;
-    transition: transform 160ms var(--ease), background-color 160ms var(--ease);
+    background: var(--ink); color: var(--on-ink); border: 0; cursor: pointer;
+    padding: 16px 28px; border-radius: 999px;
+    transition: background-color 160ms var(--ease), transform 160ms var(--ease);
   }
-  .btn:hover { background: #a3d1b1; transform: translateY(-1px); }
-  .btn:active { transform: translateY(0); }
-  .btn svg { width: 18px; height: 18px; }
-  .btn.small { padding: 10px 16px; font-size: var(--text-sm); }
+  .btn:hover { background: var(--ink-hover); transform: translateY(-1px); }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .btn.small { padding: 10px 18px; font-size: var(--text-sm); }
+  .link-accent { color: var(--accent); font-weight: 500; text-decoration: none; }
+  .link-accent:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-  /* ---------- Hero ---------- */
-  .hero {
-    background:
-      radial-gradient(1200px 600px at 50% -10%, #2a4a37 0%, transparent 60%),
-      var(--forest);
-    color: var(--on-forest);
-    padding: 140px 0 0;
-    overflow: hidden;
-  }
-  .hero-inner { width: var(--page); margin: 0 auto; text-align: center; }
-  h1 {
-    font: 400 clamp(3.25rem, 8.6vw, 8.25rem)/0.95 var(--serif);
-    letter-spacing: -0.035em;
-    margin: 0 auto;
-    max-width: 14ch;
-  }
-  .wave {
-    display: inline-flex; align-items: center; gap: 0.06em;
-    height: 0.62em; vertical-align: 0.02em; margin: 0 0.08em;
-  }
-  .wave i {
-    display: block; width: 0.075em; border-radius: 1em; background: var(--mint);
-    height: var(--h); transform-origin: center;
-    transition: transform 200ms var(--ease);
-  }
-  .listening .wave i { animation: bar 520ms var(--ease) infinite alternate; animation-delay: var(--d); }
-  @keyframes bar { to { transform: scaleY(0.35); } }
-  .hero p.sub {
-    font-size: clamp(1.0625rem, 1.6vw, 1.25rem); color: var(--on-forest-muted);
-    max-width: 40ch; margin: 28px auto 34px; line-height: 1.5;
-  }
-  .hero .meta { display: block; margin-top: 14px; font-size: var(--text-sm); color: var(--on-forest-muted); }
-
-  /* ---------- Demo stage ---------- */
-  .stage {
-    width: min(1060px, 100% - 32px); margin: 72px auto 0;
-    background: var(--forest-2); border: 1px solid #ffffff14; border-bottom: 0;
-    border-radius: 22px 22px 0 0; padding: 22px 22px 0;
-    text-align: left;
-  }
-  .stage-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: space-between; margin-bottom: 18px; }
-  .seg { display: inline-flex; background: #0f1b14; border-radius: 999px; padding: 4px; gap: 2px; }
+  /* Segmented control, as in the app's Tone picker. */
+  .seg { display: inline-flex; gap: 2px; padding: 4px; background: var(--card-hi); border-radius: var(--radius-sm); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .seg input { position: absolute; opacity: 0; pointer-events: none; }
   .seg label {
-    font: 500 var(--text-sm)/1 var(--sans); color: var(--on-forest-muted);
-    padding: 10px 16px; border-radius: 999px; cursor: pointer; white-space: nowrap;
-    transition: background-color 160ms var(--ease), color 160ms var(--ease);
+    font: 500 var(--text-sm)/1 var(--sans); color: var(--muted); white-space: nowrap;
+    padding: 9px 14px; border-radius: 6px; cursor: pointer; border: 1px solid transparent;
+    transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease);
   }
-  .seg input:checked + label { background: var(--on-forest); color: var(--forest); }
-  .seg input:focus-visible + label { outline: 2px solid var(--mint); outline-offset: 2px; }
-  .tone { font-size: var(--text-sm); color: var(--on-forest-muted); }
-  .tone b { color: var(--mint); font-weight: 600; }
+  .seg label:hover { color: var(--text); }
+  .seg input:checked + label { background: var(--card); color: var(--text); border-color: var(--border); }
+  .seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-  .window {
-    background: var(--paper); color: var(--ink);
-    border-radius: 14px 14px 0 0; min-height: 300px;
-    display: grid; grid-template-rows: auto 1fr;
-    overflow: hidden;
+  /* ---------- Header ---------- */
+  .top { position: fixed; inset: 0 0 auto; z-index: 10; background: transparent; transition: background-color 200ms var(--ease), box-shadow 200ms var(--ease); }
+  .top.scrolled { background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(12px); box-shadow: 0 1px 0 var(--border-soft); }
+  .top nav { width: var(--container); margin-inline: auto; height: 72px; display: flex; align-items: center; gap: var(--s-6); }
+  .brand { font: 500 1.75rem/1 var(--serif); letter-spacing: -0.01em; text-decoration: none; margin-right: auto; display: flex; align-items: center; gap: var(--s-3); }
+  .brand img { width: 30px; height: 30px; border-radius: 8px; }
+  .top nav .link { font-size: var(--text-sm); color: var(--muted); text-decoration: none; transition: color 160ms var(--ease); }
+  .top nav .link:hover { color: var(--text); }
+  @media (max-width: 860px) { .top nav .link { display: none; } }
+
+  /* ---------- Hero ---------- */
+  .hero { padding-top: calc(72px + clamp(56px, 9vw, 112px)); text-align: center; }
+  h1 {
+    font: 400 clamp(3.25rem, 8.4vw, 7.75rem)/1 var(--serif);
+    letter-spacing: -0.035em; margin: 0 auto; max-width: 13ch; color: var(--ink);
   }
-  .chrome { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--rule); font-size: var(--text-sm); color: var(--muted); }
-  .chrome .dots { display: flex; gap: 6px; margin-right: 8px; }
-  .chrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: var(--rule); }
-  .doc { padding: 26px 30px 30px; display: grid; gap: 18px; align-content: start; }
+  /* The level meter sits on the baseline and stands as tall as the capitals. */
+  .wave { display: inline-flex; align-items: center; justify-content: center; gap: 0.055em; height: 0.71em; vertical-align: baseline; margin-inline: 0.02em; }
+  /* A flex box takes its baseline from its first item; this full-height spacer
+     puts that baseline at the bottom, so the bars span baseline to cap height. */
+  .wave::before { content: ""; align-self: stretch; width: 0; margin-right: -0.055em; }
+  .wave i { display: block; width: 0.07em; border-radius: 1em; background: var(--accent); height: var(--h); transition: transform 200ms var(--ease); }
+  .listening .wave i { animation: bar 480ms var(--ease) infinite alternate; animation-delay: var(--d); }
+  @keyframes bar { to { transform: scaleY(0.35); } }
+  .hero .sub { font-size: clamp(1.0625rem, 1.5vw, 1.25rem); line-height: 1.5; color: var(--muted); max-width: 40ch; margin: var(--s-6) auto; }
+  .hero .meta { margin: var(--s-4) auto 0; font-size: var(--text-sm); color: var(--muted); }
+  .hero .meta a { color: var(--muted); }
+
+  /* ---------- Demo: Utter's Dictate page around a target app ---------- */
+  .stage {
+    margin: clamp(56px, 8vw, 96px) auto 0; text-align: left;
+    background: var(--card); border: 1px solid var(--border-soft); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: var(--s-5);
+    display: grid; gap: var(--s-5);
+  }
+  .stage-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; }
+  .tone { font-size: var(--text-sm); color: var(--muted); }
+  .tone b { color: var(--accent); font-weight: 600; }
+  .target { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--field); overflow: hidden; }
+  .chrome { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--border-soft); font-size: var(--text-sm); color: var(--muted); background: var(--bg); }
+  .chrome .dots { display: flex; gap: 6px; margin-right: var(--s-2); }
+  .chrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
+  .doc { padding: var(--s-5); display: grid; gap: var(--s-4); }
   .context { font-size: var(--text-sm); color: var(--muted); }
-  .context b { color: var(--ink); font-weight: 600; }
-  .field {
-    border: 1px solid var(--rule); border-radius: 12px; padding: 16px 18px;
-    min-height: 132px; white-space: pre-wrap; line-height: 1.55;
-    background: color-mix(in srgb, var(--paper) 70%, white);
-  }
-  @media (prefers-color-scheme: dark) { .field { background: var(--paper-2); } }
-  .field .placeholder { color: var(--muted); }
+  .context b { color: var(--text); font-weight: 600; }
+  .field { min-height: 128px; white-space: pre-wrap; line-height: 1.55; border-top: 1px solid var(--border-soft); padding-top: var(--s-4); }
+  .field .placeholder { color: var(--faint); }
   .field .fresh { animation: inkin 240ms var(--ease) both; }
   @keyframes inkin { from { opacity: 0; filter: blur(3px); } }
   .caret { display: inline-block; width: 2px; height: 1.1em; background: var(--accent); vertical-align: -0.18em; margin-left: 1px; animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
-
-  .controls { display: flex; align-items: center; gap: 18px; padding: 22px 4px 26px; flex-wrap: wrap; }
+  .controls { display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
   .key {
-    font: 600 var(--text-sm)/1 var(--sans); color: var(--on-forest);
-    background: linear-gradient(#2b4636, #223a2c); border: 1px solid #ffffff26;
-    border-bottom-width: 4px; border-radius: 12px; padding: 14px 20px;
-    cursor: pointer; user-select: none; touch-action: none;
+    font: 500 var(--text-sm)/1 var(--sans); color: var(--text); background: var(--card);
+    border: 1px solid var(--border); border-bottom-width: 3px; border-radius: var(--radius-sm);
+    padding: 12px 16px; cursor: pointer; user-select: none; touch-action: none;
     transition: transform 120ms var(--ease), border-bottom-width 120ms var(--ease);
   }
-  .key:active, .key.down { transform: translateY(3px); border-bottom-width: 1px; }
-  .pill {
-    flex: 1; min-width: 220px; display: flex; align-items: center; gap: 12px;
-    background: #0f1b14; border-radius: 999px; padding: 12px 18px;
-    color: var(--on-forest-muted); font-size: var(--text-sm); min-height: 46px;
-  }
-  .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: #ffffff33; flex: none; transition: background-color 160ms var(--ease); }
+  .key:hover { border-color: var(--line); }
+  .key:active, .key.down { transform: translateY(2px); border-bottom-width: 1px; }
+  /* The floating "Listening" pill. */
+  .pill { flex: 1 1 260px; display: flex; align-items: center; gap: var(--s-3); min-height: 44px; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: var(--text-sm); }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--on-ink) 35%, transparent); flex: none; transition: background-color 160ms var(--ease); }
   .listening .pill .dot { background: var(--rec); }
-  .pill .heard { overflow: hidden; }
-  /* While listening, keep the newest words in view. */
+  .pill .heard { overflow: hidden; opacity: 0.85; }
   .listening .pill .heard { white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; }
-  .pill { border-radius: 24px; }
-  @media (max-width: 520px) {
-    .seg label { padding: 10px 12px; }
-    .stage { padding: 14px 14px 0; }
-    .doc { padding: 20px 18px 22px; }
-    .controls .key { width: 100%; }
-  }
   .pill .heard span { direction: ltr; unicode-bidi: plaintext; }
 
-  /* ---------- Sections ---------- */
-  section.band { padding: clamp(88px, 12vw, 150px) 0; }
-  .wrap { width: var(--page); margin: 0 auto; }
-  h2 { font: 400 var(--text-heading)/1.05 var(--serif); letter-spacing: -0.025em; margin: 0 0 22px; }
-  h3 { font: 600 var(--text-body)/1.4 var(--sans); margin: 0 0 6px; }
-  p { margin: 0 0 16px; max-width: 62ch; }
-  .muted { color: var(--muted); }
+  /* ---------- How it works ---------- */
+  .steps { list-style: none; margin: 0 0 var(--s-8); padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); counter-reset: step; border-top: 1px solid var(--border); }
+  .steps li { counter-increment: step; padding: var(--s-5) var(--s-5) 0 0; }
+  .steps li + li { padding-left: var(--s-5); border-left: 1px solid var(--border); }
+  .steps li::before { content: counter(step); display: block; font: 400 var(--text-heading)/1 var(--serif); color: var(--accent); margin-bottom: var(--s-3); }
+  .steps p { color: var(--muted); }
 
-  .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 88px); align-items: center; }
-  @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
-  ul.points { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 18px; }
-  ul.points li { padding-left: 22px; position: relative; max-width: 52ch; }
-  ul.points li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-  .shot { border-radius: 16px; overflow: hidden; box-shadow: 0 30px 80px -30px #2b272255, 0 0 0 1px var(--rule); }
+  .rows { border-top: 1px solid var(--border); }
+  .row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 2.4fr); gap: var(--s-5); padding: var(--s-5) 0; border-bottom: 1px solid var(--border); }
+  .row .name { font-weight: 600; }
+  .row .name span { display: block; font-weight: 400; color: var(--muted); font-size: var(--text-sm); }
+  .row p { max-width: none; }
 
-  .tones { background: var(--paper-2); }
-  .tone-table { margin-top: 40px; border-top: 1px solid var(--rule); }
-  .tone-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 3fr); gap: 24px; padding: 22px 0; border-bottom: 1px solid var(--rule); }
-  .tone-row .app { font-weight: 600; }
-  .tone-row .app span { display: block; font-weight: 400; color: var(--muted); font-size: var(--text-sm); }
-  .tone-row q { quotes: none; }
-  @media (max-width: 640px) { .tone-row { grid-template-columns: 1fr; gap: 6px; } }
+  /* ---------- Models ---------- */
+  .models { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s-5); align-items: start; }
+  .panel { background: var(--card); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: var(--s-5); }
+  .panel h3 { margin-bottom: var(--s-1); }
+  .panel > p { color: var(--muted); font-size: var(--text-sm); margin-bottom: var(--s-4); }
+  .mtable { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+  .mtable th { text-align: left; font-weight: 500; color: var(--muted); padding: 0 var(--s-3) var(--s-2) 0; border-bottom: 1px solid var(--border); }
+  .mtable td { padding: var(--s-3) var(--s-3) var(--s-3) 0; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  .mtable tr:last-child td { border-bottom: 0; }
+  .mtable td:first-child { font-weight: 500; color: var(--text); }
+  .mtable td.num, .mtable th.num { text-align: right; white-space: nowrap; }
+  .mtable .note { color: var(--muted); padding-left: var(--s-3); }
+  .mtable .default { color: var(--accent); font-weight: 600; margin-left: 4px; }
+  .stack { display: grid; gap: var(--s-5); }
+  .names { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-3); font-size: var(--text-sm); }
+  .names li { display: grid; grid-template-columns: 112px 1fr; gap: var(--s-3); }
+  .names b { font-weight: 500; }
+  .names span { color: var(--muted); }
+  .custom { border-color: var(--accent); background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--card); }
+  .custom h3 { margin-bottom: var(--s-4); }
 
-  .private h2 { max-width: 16ch; }
-  .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 56px; border-top: 1px solid var(--rule); }
-  .trio > div { padding: 28px 28px 0 0; }
-  .trio > div + div { padding-left: 28px; border-left: 1px solid var(--rule); }
-  @media (max-width: 820px) { .trio { grid-template-columns: 1fr; } .trio > div + div { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); } .trio > div { padding: 24px 0; } }
+  /* ---------- Meetings: Utter's notes view, drawn in HTML ---------- */
+  .split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: var(--s-7); align-items: start; }
+  @media (min-width: 961px) { .split > .sticky { position: sticky; top: 120px; } }
+  .points { list-style: none; margin: var(--s-6) 0 0; padding: 0; display: grid; gap: var(--s-5); }
+  .points p { color: var(--muted); }
 
-  .get { background: var(--forest); color: var(--on-forest); text-align: center; }
-  .get h2 { font-size: clamp(2.75rem, 7vw, 6rem); line-height: 0.95; letter-spacing: -0.035em; }
-  .get p { margin-left: auto; margin-right: auto; color: var(--on-forest-muted); }
-  .get .seg { margin: 18px 0 30px; }
-  .get .needs { font-size: var(--text-sm); color: var(--on-forest-muted); margin-top: 22px; }
-  .get .needs a { color: var(--on-forest); }
+  .appwin { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; font-size: var(--text-sm); }
+  .appwin .titlebar { height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-bottom: 1px solid var(--border-soft); background: var(--sidebar); }
+  .appwin .titlebar i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
+  .appwin .body { display: grid; grid-template-columns: 150px 190px minmax(0, 1fr); min-height: 520px; }
+  .side { background: var(--sidebar); border-right: 1px solid var(--border-soft); padding: var(--s-5) var(--s-3); display: flex; flex-direction: column; gap: 2px; }
+  .side .word { font: 500 1.5rem/1 var(--serif); padding: 0 var(--s-2) var(--s-5); }
+  .side .nav { display: flex; align-items: center; gap: var(--s-2); padding: 8px; border-radius: var(--radius-sm); color: var(--muted); }
+  .side .nav svg { width: 15px; height: 15px; flex: none; }
+  .side .nav.on { background: var(--card-hi); color: var(--text); font-weight: 500; }
+  .side .status { margin-top: auto; padding: 0 var(--s-2); color: var(--muted); line-height: 1.5; }
+  .side .status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: 1px; }
+  .list { border-right: 1px solid var(--border-soft); padding: var(--s-5) var(--s-3); display: flex; flex-direction: column; gap: var(--s-1); }
+  .list .start { border: 1px solid var(--border); border-radius: 999px; padding: 8px; text-align: center; font-weight: 500; margin-bottom: var(--s-3); }
+  .list .start::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rec); margin-right: 8px; vertical-align: 1px; }
+  .list .day { color: var(--muted); padding: var(--s-3) var(--s-2) var(--s-1); }
+  .list .item { padding: 8px 10px; border-radius: 6px; line-height: 1.35; }
+  .list .item b { display: block; font: 400 1.0625rem/1.3 var(--serif); }
+  .list .item span { color: var(--muted); }
+  .list .item.on { background: var(--card-hi); box-shadow: inset 2px 0 0 var(--accent); }
+  .notes { padding: var(--s-5) var(--s-6); min-width: 0; }
+  .notes .crumb { color: var(--muted); }
+  .notes .title { font: 400 2rem/1.15 var(--serif); letter-spacing: -0.01em; margin: var(--s-1) 0 var(--s-4); }
+  .tabs { display: flex; gap: var(--s-5); border-bottom: 1px solid var(--border-soft); margin-bottom: var(--s-4); }
+  .tabs span { padding-bottom: 8px; color: var(--muted); }
+  .tabs span.on { color: var(--text); font-weight: 500; box-shadow: inset 0 -2px 0 var(--text); }
+  .notes h4 { font: 400 1.25rem/1.3 var(--serif); margin: var(--s-4) 0 var(--s-2); }
+  .notes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+  .notes li::marker { color: var(--faint); }
+  .notes ul.todo { list-style: none; padding-left: 0; }
+  .todo li { display: flex; gap: var(--s-2); align-items: baseline; }
+  .todo li::before { content: ""; width: 12px; height: 12px; border: 1px solid var(--line); border-radius: 3px; flex: none; transform: translateY(1px); }
+  .askbar { margin-top: var(--s-5); border: 1px solid var(--border); border-radius: 999px; padding: 9px 14px; color: var(--faint); background: var(--field); }
+  @media (max-width: 1100px) { .appwin .body { grid-template-columns: 190px minmax(0, 1fr); } .side { display: none; } }
+  @media (max-width: 640px) { .appwin .body { grid-template-columns: 1fr; min-height: 0; } .list { display: none; } .notes { padding: var(--s-5); } }
 
-  footer { background: var(--forest); color: var(--on-forest-muted); border-top: 1px solid #ffffff14; font-size: var(--text-sm); }
-  footer .wrap { display: flex; justify-content: space-between; gap: 16px; padding: 28px 0; flex-wrap: wrap; }
-  footer .brand { font-size: 1.375rem; color: var(--on-forest); }
+  /* ---------- Ask ---------- */
+  .qs { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); }
+  .qs input { position: absolute; opacity: 0; pointer-events: none; }
+  .qs label { font: 500 var(--text-sm)/1.2 var(--sans); padding: 10px 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); cursor: pointer; transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease); }
+  .qs label:hover { border-color: var(--line); }
+  .qs input:checked + label { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .qs input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .answer { background: var(--card); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: var(--s-5) var(--s-6); min-height: 176px; }
+  .answer .q { font: 400 1.5rem/1.2 var(--serif); margin-bottom: var(--s-3); }
+  .answer ul { margin: 0; padding-left: 20px; display: grid; gap: var(--s-2); }
+  .answer .src { color: var(--accent); font-size: var(--text-sm); white-space: nowrap; margin-left: var(--s-2); }
+  .answer.fresh > * { animation: inkin 260ms var(--ease) both; }
 
+  /* ---------- Privacy / open source ---------- */
+  .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
+  .trio > div { padding: var(--s-5) var(--s-5) 0 0; }
+  .trio > div + div { padding-left: var(--s-5); border-left: 1px solid var(--border); }
+  .trio p { color: var(--muted); }
+  .oss { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-7); align-items: center; }
+  .oss .facts { margin: var(--s-6) 0; padding: 0; list-style: none; display: grid; gap: var(--s-3); }
+  .oss .facts li { display: flex; gap: var(--s-3); }
+  .oss .facts li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; transform: translateY(0.62em); }
+  .code { background: var(--ink); color: var(--on-ink); border-radius: var(--radius); padding: var(--s-5); font: 400 var(--text-sm)/1.8 var(--mono); overflow-x: auto; white-space: pre; box-shadow: var(--shadow); }
+  .code .c { opacity: 0.55; }
+
+  /* ---------- FAQ ---------- */
+  .faq { max-width: 820px; }
+  .faq details { border-top: 1px solid var(--border); padding: var(--s-5) 0; }
+  .faq details:last-child { border-bottom: 1px solid var(--border); }
+  .faq summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: var(--s-4); }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; font: 400 1.5rem/1 var(--sans); color: var(--muted); transition: transform 200ms var(--ease); }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq details p { margin-top: var(--s-3); color: var(--muted); }
+
+  /* ---------- Download ---------- */
+  .get { text-align: center; }
+  .get h2 { font-size: clamp(2.75rem, 6.5vw, 5.5rem); line-height: 1; letter-spacing: -0.035em; color: var(--ink); }
+  .get .lede { margin: 0 auto var(--s-6); }
+  .get .seg { margin-bottom: var(--s-5); }
+  .get .info { margin: var(--s-4) auto 0; font-size: var(--text-sm); color: var(--muted); }
+  .get .first { margin: var(--s-6) auto 0; max-width: 560px; text-align: left; font-size: var(--text-sm); color: var(--muted); border-top: 1px solid var(--border); padding-top: var(--s-4); }
+  .get .first b { color: var(--text); font-weight: 600; }
+
+  footer { border-top: 1px solid var(--border-soft); font-size: var(--text-sm); color: var(--muted); }
+  footer .container { display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); padding-block: var(--s-6); flex-wrap: wrap; }
+  footer .brand { font-size: 1.375rem; color: var(--text); margin: 0; }
+  footer nav { display: flex; gap: var(--s-5); }
+  footer a { color: var(--muted); }
+
+  /* ---------- Narrow screens ---------- */
+  @media (max-width: 960px) {
+    .split, .models, .oss { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px) {
+    .steps, .trio { grid-template-columns: 1fr; }
+    .steps li, .trio > div { padding: var(--s-5) 0; }
+    .steps li + li, .trio > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--border); }
+    .row { grid-template-columns: 1fr; gap: var(--s-1); }
+  }
+  @media (max-width: 520px) {
+    .stage { padding: var(--s-4); }
+    .doc { padding: var(--s-4); }
+    .key { width: 100%; }
+    .mtable .note { display: none; }
+    .names li { grid-template-columns: 1fr; gap: 0; }
+    .answer { padding: var(--s-5); }
+  }
+
+  /* Sections ease in once. */
+  .js .reveal { opacity: 0; transform: translateY(16px); transition: opacity 600ms var(--ease), transform 600ms var(--ease); }
+  .js .reveal.in { opacity: 1; transform: none; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
   }
@@ -240,147 +362,303 @@
 <header class="top" id="top">
   <nav>
     <a class="brand" href="#"><img src="images/icon.png" alt="">Utter</a>
-    <a class="link" href="#dictation">Dictation</a>
+    <a class="link" href="#how">Dictation</a>
+    <a class="link" href="#models">Models</a>
     <a class="link" href="#meetings">Meetings</a>
-    <a class="link" href="#private">Privacy</a>
+    <a class="link" href="#open-source">Open source</a>
     <a class="btn small" href="#download">Download</a>
   </nav>
 </header>
 
 <main>
   <section class="hero" id="hero">
-    <div class="hero-inner">
-      <h1>Say it. <span class="wave" aria-hidden="true"><i style="--h:40%;--d:0ms"></i><i style="--h:85%;--d:90ms"></i><i style="--h:60%;--d:180ms"></i><i style="--h:100%;--d:60ms"></i><i style="--h:50%;--d:150ms"></i></span> We'll write it down.</h1>
+    <div class="container">
+      <h1>Say it. <span class="wave" aria-hidden="true"><i style="--h:42%;--d:0ms"></i><i style="--h:86%;--d:90ms"></i><i style="--h:62%;--d:180ms"></i><i style="--h:100%;--d:60ms"></i><i style="--h:52%;--d:150ms"></i></span> We'll write it down.</h1>
       <p class="sub">Hold a key in any app and talk. Your words land where the cursor is, in the right tone for that app.</p>
       <a class="btn" href="#download" data-download><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12"/></svg><span data-download-label>Download for Mac</span></a>
-      <span class="meta">Free. Mac and Windows. Speech runs on your computer.</span>
-    </div>
+      <p class="meta">Free and <a href="#open-source">open source</a>. For Mac and Windows. Speech runs on your computer.</p>
 
-    <div class="stage" id="dictation" aria-label="Try it: hold the key to dictate">
-      <div class="stage-bar">
-        <div class="seg" role="radiogroup" aria-label="App you're typing in">
-          <input type="radio" name="app" id="app-slack" value="slack" checked><label for="app-slack">Slack</label>
-          <input type="radio" name="app" id="app-mail" value="mail"><label for="app-mail">Mail</label>
-          <input type="radio" name="app" id="app-chat" value="chat"><label for="app-chat">ChatGPT</label>
-          <input type="radio" name="app" id="app-code" value="code"><label for="app-code">VS Code</label>
+      <div class="stage" id="dictation" aria-label="Try it: hold the key to dictate">
+        <div class="stage-bar">
+          <div class="seg" role="radiogroup" aria-label="App you're typing in">
+            <input type="radio" name="app" id="app-slack" value="slack" checked><label for="app-slack">Slack</label>
+            <input type="radio" name="app" id="app-mail" value="mail"><label for="app-mail">Mail</label>
+            <input type="radio" name="app" id="app-chat" value="chat"><label for="app-chat">ChatGPT</label>
+            <input type="radio" name="app" id="app-code" value="code"><label for="app-code">VS Code</label>
+          </div>
+          <div class="tone" aria-live="polite">Tone: <b id="tone-name">Clean</b></div>
         </div>
-        <div class="tone" aria-live="polite">Tone: <b id="tone-name">Clean</b></div>
-      </div>
-      <div class="window">
-        <div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span id="win-title">Slack · #launch</span></div>
-        <div class="doc">
-          <div class="context" id="win-context"><b>Priya</b> Are we still good for Wednesday?</div>
-          <div class="field" id="field" aria-live="polite"><span class="placeholder">Message #launch</span></div>
+        <div class="target">
+          <div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span id="win-title">Slack · #launch</span></div>
+          <div class="doc">
+            <div class="context" id="win-context"><b>Priya</b> Are we still good for Wednesday?</div>
+            <div class="field" id="field" aria-live="polite"><span class="placeholder">Message #launch</span></div>
+          </div>
         </div>
-      </div>
-      <div class="controls">
-        <button class="key" id="key" type="button">Hold <span data-key-name>Right ⌘</span> to talk</button>
-        <div class="pill"><span class="dot"></span><span class="heard" id="heard"><span>Press and hold the key. Utter listens while you hold it.</span></span></div>
+        <div class="controls">
+          <button class="key" id="key" type="button">Hold <span data-key-name>Right ⌘</span> to talk</button>
+          <div class="pill"><span class="dot"></span><span class="heard" id="heard"><span>Press and hold the key. Utter listens while you hold it.</span></span></div>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="band tones" aria-labelledby="tones-h">
-    <div class="wrap">
-      <h2 id="tones-h">The right tone in every app</h2>
-      <p class="muted">Utter sees which app you're in and writes to fit. Change the rule for any app, or turn AI polish off and keep every word exactly as you said it.</p>
-      <div class="tone-table">
-        <div class="tone-row"><div class="app">Clean<span>Slack, Messages, Discord</span></div><div>Drops the ums, fixes punctuation, keeps your voice.</div></div>
-        <div class="tone-row"><div class="app">Email<span>Mail, Outlook, Superhuman</span></div><div>A greeting, short paragraphs and a sign-off, ready to send.</div></div>
-        <div class="tone-row"><div class="app">AI prompt<span>ChatGPT, Claude, Perplexity</span></div><div>Turns a ramble into a clear request with the context spelled out.</div></div>
-        <div class="tone-row"><div class="app">Commit message<span>VS Code, Terminal, Xcode</span></div><div>A short summary line, then the why.</div></div>
-        <div class="tone-row"><div class="app">Voice commands<span>Anywhere</span></div><div>Select text and say “make this friendlier” or “translate to Spanish”. Say “new paragraph” or “scratch that” while you talk.</div></div>
+  <section class="band" id="how" aria-labelledby="how-h">
+    <div class="container">
+      <div class="head reveal">
+        <h2 id="how-h">Works in every app you type in</h2>
+        <p class="lede">Slack, your editor, a terminal, a browser. No plugins, nothing to set up per app.</p>
+      </div>
+      <ol class="steps reveal">
+        <li><h3>Hold your key</h3><p>Right <span data-key-short>⌘</span> by default. Double-tap it to keep listening hands-free.</p></li>
+        <li><h3>Talk</h3><p>Words are typed phrase by phrase as you pause, so there's no waiting at the end.</p></li>
+        <li><h3>Let go</h3><p>The text lands where your cursor is, written in the tone that suits the app.</p></li>
+      </ol>
+      <div class="head reveal">
+        <h2>The right tone in every app</h2>
+        <p class="lede">Change the rule for any app, or turn AI polish off and keep every word exactly as you said it.</p>
+      </div>
+      <div class="rows reveal">
+        <div class="row"><div class="name">Clean<span>Slack, Messages, Discord</span></div><p>Drops the ums, fixes punctuation, keeps your voice.</p></div>
+        <div class="row"><div class="name">Email<span>Mail, Outlook, Superhuman</span></div><p>A greeting, short paragraphs and a sign-off, ready to send.</p></div>
+        <div class="row"><div class="name">AI prompt<span>ChatGPT, Claude, Perplexity</span></div><p>Turns a ramble into a clear request with the context spelled out.</p></div>
+        <div class="row"><div class="name">Commit message<span>VS Code, Terminal, Xcode</span></div><p>A short summary line, then the why.</p></div>
+        <div class="row"><div class="name">Voice commands<span>Anywhere</span></div><p>Select text and say “make this friendlier” or “translate to Spanish”. Say “new paragraph” or “scratch that” while you talk.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band alt" id="models" aria-labelledby="models-h">
+    <div class="container">
+      <div class="head reveal">
+        <h2 id="models-h">Your choice of model, or your own</h2>
+        <p class="lede">Whisper runs on your computer out of the box, on the graphics card when there is one. Switch to a cloud service whenever you like, or point Utter at a model you host.</p>
+      </div>
+      <div class="models">
+        <div class="panel reveal">
+          <h3>On this computer</h3>
+          <p>One click to download. Works offline. Nothing leaves your machine.</p>
+          <table class="mtable">
+            <thead><tr><th>Whisper model</th><th class="num">Size</th><th class="note">Good for</th></tr></thead>
+            <tbody>
+              <tr><td>Tiny</td><td class="num">75 MB</td><td class="note">Instant and rough. Older machines.</td></tr>
+              <tr><td>Base<span class="default">Default</span></td><td class="num">142 MB</td><td class="note">Fast and decent. Great for dictation.</td></tr>
+              <tr><td>Small</td><td class="num">466 MB</td><td class="note">Noticeably more accurate, still quick.</td></tr>
+              <tr><td>Large v3 Turbo, compressed</td><td class="num">547 MB</td><td class="note">Best accuracy per GB. Meetings.</td></tr>
+              <tr><td>Large v3 Turbo</td><td class="num">1.6 GB</td><td class="note">Top quality, with RAM to spare.</td></tr>
+            </tbody>
+          </table>
+          <p style="margin:var(--s-4) 0 0">Base and Small come in English and 99-language versions.</p>
+        </div>
+        <div class="stack">
+          <div class="panel reveal">
+            <h3>Cloud speech-to-text</h3>
+            <p>Bring a key. It stays in your system keychain.</p>
+            <ul class="names">
+              <li><b>Groq</b><span>Whisper large-v3 Turbo, very fast, generous free tier</span></li>
+              <li><b>OpenAI</b><span>gpt-4o-transcribe and Whisper</span></li>
+              <li><b>OpenRouter</b><span>Audio-capable models such as Gemini 2.5 Flash</span></li>
+              <li><b>Hugging Face</b><span>Any hosted speech model</span></li>
+            </ul>
+          </div>
+          <div class="panel reveal">
+            <h3>AI polish and meeting notes</h3>
+            <p>Pick any model the service offers.</p>
+            <ul class="names">
+              <li><b>OpenRouter</b><span>Hundreds of models, including free ones</span></li>
+              <li><b>OpenAI, Groq</b><span>GPT and Llama models</span></li>
+              <li><b>Ollama</b><span>Local models such as Llama 3.2, fully offline</span></li>
+            </ul>
+          </div>
+          <div class="panel custom reveal">
+            <h3>Bring your own model</h3>
+            <ul class="names">
+              <li><b>Any Whisper</b><span>Paste a Hugging Face repo or a download link to a ggml model, such as Distil-Whisper</span></li>
+              <li><b>Your server</b><span>Any OpenAI-compatible endpoint, for speech or for text</span></li>
+            </ul>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
   <section class="band" id="meetings" aria-labelledby="meet-h">
-    <div class="wrap split">
-      <div>
+    <div class="container split">
+      <div class="sticky reveal">
         <h2 id="meet-h">Meeting notes that build on yours</h2>
-        <p>Start a meeting and jot rough points while you talk. When it ends, Utter writes clean notes that expand your points with detail from the transcript.</p>
+        <p class="lede">Jot rough points while you talk. When the meeting ends, Utter writes clean notes that expand them with detail from the transcript.</p>
         <ul class="points">
-          <li><h3>Both sides of the call</h3>Your microphone is “Me” and your computer's audio is “Them”. No extra drivers, no bot joining the call.</li>
-          <li><h3>Ask any meeting</h3>“What did I promise Priya?” Answers point to the meeting they came from.</li>
-          <li><h3>Every to-do in one place</h3>Open action items from all your meetings, next to what's coming up on your calendar.</li>
+          <li><h3>Both sides of the call</h3><p>Your microphone is “Me” and your computer's audio is “Them”. No bot joins the call.</p></li>
+          <li><h3>Templates</h3><p>Standup, 1:1, customer call, interview, user research, lecture and more.</p></li>
+          <li><h3>Every to-do in one place</h3><p>Open action items from all your meetings, next to what's coming up on your calendar.</p></li>
         </ul>
       </div>
-      <div class="shot">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="images/meeting-dark.png">
-          <img src="images/meeting-light.png" alt="Utter's meeting notes for a weekly team sync: updates, decisions and action items" width="1600" height="1047" loading="lazy">
-        </picture>
+      <div class="appwin reveal" role="img" aria-label="Utter's meeting notes for a weekly team sync: updates, decisions and action items">
+        <div class="titlebar"><i></i><i></i><i></i></div>
+        <div class="body">
+          <div class="side">
+            <div class="word">Utter</div>
+            <div class="nav"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2"/></svg>Dictate</div>
+            <div class="nav on"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>Meetings</div>
+            <div class="nav"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>History</div>
+            <div class="nav"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 7v2M5 5v6M8 3v10M11 5v6M14 7v2"/></svg>Speech &amp; AI</div>
+            <div class="nav"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/></svg>Settings</div>
+            <div class="status">Ready<br>On-device Whisper</div>
+          </div>
+          <div class="list">
+            <div class="start">Start a meeting</div>
+            <div class="day">Today</div>
+            <div class="item on"><b>Weekly team sync</b><span>10:30 · 22 min</span></div>
+            <div class="item"><b>Product ideas</b><span>09:15 · 7 min</span></div>
+            <div class="day">Yesterday</div>
+            <div class="item"><b>1:1 with Priya</b><span>11:30 · 25 min</span></div>
+            <div class="item"><b>Acme pricing review</b><span>15:00 · 31 min</span></div>
+          </div>
+          <div class="notes">
+            <div class="crumb">Team · 22 min · With Priya, Marco and Lee</div>
+            <div class="title">Weekly team sync</div>
+            <div class="tabs"><span class="on">Notes</span><span>My notes</span><span>Transcript</span><span>Ask</span></div>
+            <h4>Updates</h4>
+            <ul>
+              <li>Release on track for Thursday; QA signed off on the billing fixes.</li>
+              <li>Postgres 16 upgrade is the main migration risk: no production changes without a runbook.</li>
+            </ul>
+            <h4>Decisions</h4>
+            <ul>
+              <li>Demo moves to Wednesday (Lee is out Friday).</li>
+              <li>On-call rotation is two weeks each: Priya first, then Marco.</li>
+            </ul>
+            <h4>Action items</h4>
+            <ul class="todo">
+              <li>You: write the PostgreSQL upgrade runbook (draft by Monday)</li>
+              <li>Marco + Priya: fix the flaky retry test before the demo</li>
+            </ul>
+            <div class="askbar">Ask about this meeting, like “what did we promise?”</div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="band private" id="private" aria-labelledby="private-h" style="padding-top:0">
-    <div class="wrap">
-      <h2 id="private-h">Your voice stays on your computer.</h2>
-      <p class="muted">Utter has no servers of its own. Nothing you say leaves your machine unless you choose an AI service, with your own key.</p>
-      <div class="trio">
-        <div><h3>On-device speech</h3><p class="muted">Whisper runs locally, on the graphics card when there is one, and works offline.</p></div>
-        <div><h3>Your own AI, if you want it</h3><p class="muted">Polish and notes use OpenRouter, OpenAI, Groq or Ollama. Keys stay in the system keychain.</p></div>
-        <div><h3>No account</h3><p class="muted">No sign-up and no tracking. Your dictations and meetings are files in your own folder.</p></div>
+  <section class="band alt" aria-labelledby="ask-h">
+    <div class="container">
+      <div class="head reveal">
+        <h2 id="ask-h">Ask all your meetings at once</h2>
+        <p class="lede">Every answer says which meeting it came from, so you can check the transcript.</p>
+      </div>
+      <div class="reveal">
+        <div class="qs" role="radiogroup" aria-label="Pick a question">
+          <input type="radio" name="q" id="q1" value="0" checked><label for="q1">What did I promise Priya?</label>
+          <input type="radio" name="q" id="q2" value="1"><label for="q2">When is the launch?</label>
+          <input type="radio" name="q" id="q3" value="2"><label for="q3">What did Acme push back on?</label>
+        </div>
+        <div class="answer" id="answer" aria-live="polite"></div>
       </div>
     </div>
   </section>
 
-  <section class="band get" id="download" aria-labelledby="get-h">
-    <div class="wrap">
-      <h2 id="get-h">Talk instead of type.</h2>
-      <p>Free for Mac and Windows.</p>
+  <section class="band" id="private" aria-labelledby="private-h">
+    <div class="container">
+      <div class="head reveal">
+        <h2 id="private-h">Your voice stays on your computer</h2>
+        <p class="lede">Utter has no servers of its own. Nothing you say leaves your machine unless you choose an AI service, with your own key.</p>
+      </div>
+      <div class="trio reveal">
+        <div><h3>On-device speech</h3><p>Whisper runs locally and works offline.</p></div>
+        <div><h3>Keys in your keychain</h3><p>API keys live in the macOS Keychain or Windows Credential Manager.</p></div>
+        <div><h3>No account</h3><p>No sign-up and no tracking. Your dictations and meetings are files in your own folder.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band alt" id="open-source" aria-labelledby="oss-h">
+    <div class="container oss">
+      <div class="reveal">
+        <h2 id="oss-h">Open source, MIT licensed</h2>
+        <p class="lede">Read every line that touches your voice. Build it yourself, change it, ship your own version.</p>
+        <ul class="facts">
+          <li>Written in Rust, with a native Slint interface. No Electron, no web view.</li>
+          <li>Speech by whisper.cpp, on Metal, Vulkan or CUDA.</li>
+          <li>One codebase for Mac and Windows.</li>
+        </ul>
+        <a class="link-accent" href="https://github.com/kaushik-3009/utter">Source on GitHub →</a>
+      </div>
+      <div class="code reveal" aria-label="Build Utter from source"><span class="c"># Build it yourself (Rust and CMake)</span>
+git clone https://github.com/kaushik-3009/utter
+cd utter
+<span class="c"># Mac, on the graphics card</span>
+./scripts/bundle-macos.sh
+<span class="c"># Windows</span>
+.\scripts\build-windows.ps1</div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="faq-h">
+    <div class="container">
+      <div class="head reveal"><h2 id="faq-h">Questions</h2></div>
+      <div class="faq reveal">
+        <details><summary>Does it work offline?</summary><p>Yes. Speech-to-text runs on your computer with Whisper. Only AI polish, meeting notes and Ask need a service, and they're optional. Ollama keeps those offline too.</p></details>
+        <details><summary>Does a bot join my calls?</summary><p>No. Utter records your microphone and your computer's audio on your own machine, so it works with Zoom, Meet, Teams or anything else without adding anyone to the call.</p></details>
+        <details><summary>Which languages does it understand?</summary><p>Whisper detects the language on its own, and you can pin one in Settings. English models are the fastest; the multilingual ones cover 99 languages.</p></details>
+        <details><summary>What does it cost?</summary><p>Nothing. Utter is free and open source. If you choose a paid AI service, you pay that service directly for what you use.</p></details>
+        <details><summary>What do I need?</summary><p>A Mac with Apple silicon and macOS 12 or later (14.6 to record a call's audio), or a 64-bit Windows 10 or 11 PC.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="band alt get" id="download" aria-labelledby="get-h">
+    <div class="container">
+      <h2 id="get-h" class="reveal">Talk instead of type.</h2>
+      <p class="lede">Free for Mac and Windows.</p>
       <div class="seg" role="radiogroup" aria-label="Your computer">
         <input type="radio" name="os" id="os-mac" value="mac" checked><label for="os-mac">Mac</label>
         <input type="radio" name="os" id="os-win" value="win"><label for="os-win">Windows</label>
       </div>
-      <div>
-        <a class="btn" href="#" data-download><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12"/></svg><span data-download-label>Download for Mac</span></a>
-      </div>
-      <p class="needs" id="needs"></p>
+      <div><a class="btn" href="#" data-download download><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12"/></svg><span data-download-label>Download for Mac</span></a></div>
+      <p class="info" id="info"></p>
+      <p class="first" id="first"></p>
     </div>
   </section>
 </main>
 
 <footer>
-  <div class="wrap">
+  <div class="container">
     <span class="brand">Utter</span>
-    <span>Built in Rust. Speech by Whisper. <a href="#" data-releases>All releases</a></span>
+    <nav><a href="#models">Models</a><a href="#open-source">Open source</a><a href="https://github.com/kaushik-3009/utter">GitHub</a></nav>
+    <span>MIT licensed. Built in Rust.</span>
   </div>
 </footer>
 
 <script>
 (() => {
-  // Where the downloads live (a GitHub Release with these file names).
-  const RELEASES = "https://github.com/kaushik-3009/utter/releases";
+  // The downloads are served by this site (site/downloads).
   const FILES = {
-    mac: { file: "Utter-macos-arm64.dmg", label: "Download for Mac", key: "Right ⌘",
-      needs: "Apple silicon Mac, macOS 12 or later (14.6 for recording a call's audio). First time: right-click Utter in Applications and choose Open." },
-    win: { file: "Utter-windows-x64.zip", label: "Download for Windows", key: "Right Alt",
-      needs: "Windows 10 or 11, 64-bit. Unzip and run Utter.exe. If SmartScreen asks, choose More info, then Run anyway." },
+    mac: { href: "downloads/Utter-macos-arm64.dmg", label: "Download for Mac", key: "Right ⌘", short: "⌘",
+      info: "Version 0.2.0 · Apple silicon · macOS 12 or later · 15\u00a0MB",
+      first: "<b>First launch:</b> drag Utter to Applications and open it. If macOS says it can't check the app, open System Settings → Privacy &amp; Security and choose Open Anyway. Then allow the microphone, and turn Utter on under Accessibility so it can type for you." },
+    win: { href: "downloads/Utter-windows-x64.zip", label: "Download for Windows", key: "Right Alt", short: "Alt",
+      info: "Version 0.1.4 · Windows 10 or 11, 64-bit · 11\u00a0MB",
+      first: "<b>First launch:</b> unzip it anywhere and run Utter.exe. If SmartScreen warns about an unknown publisher, choose More info, then Run anyway." },
   };
-
   const guess = /Win/i.test(navigator.userAgentData?.platform || navigator.platform || "") ? "win" : "mac";
-  let os = guess;
-  function setOs(next) {
-    os = next;
+  function setOs(os) {
     const f = FILES[os];
-    document.querySelectorAll("[data-download]").forEach(a => a.href = `${RELEASES}/latest/download/${f.file}`);
+    document.querySelectorAll("[data-download]").forEach(a => a.href = f.href);
     document.querySelectorAll("[data-download-label]").forEach(s => s.textContent = f.label);
     document.querySelectorAll("[data-key-name]").forEach(s => s.textContent = f.key);
-    document.getElementById("needs").textContent = f.needs;
+    document.querySelectorAll("[data-key-short]").forEach(s => s.textContent = f.short);
+    document.getElementById("info").textContent = f.info;
+    document.getElementById("first").innerHTML = f.first;
     document.getElementById(os === "mac" ? "os-mac" : "os-win").checked = true;
   }
-  document.querySelectorAll("[data-releases]").forEach(a => a.href = RELEASES);
   document.querySelectorAll('input[name="os"]').forEach(r => r.addEventListener("change", () => setOs(r.value)));
   setOs(guess);
 
-  // Header gets a surface once the page scrolls.
   const top = document.getElementById("top");
-  const onScroll = () => top.classList.toggle("scrolled", scrollY > 24);
+  const onScroll = () => top.classList.toggle("scrolled", scrollY > 16);
   addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
-  // ---- The dictation demo ----
+  // ---- Dictation demo ----
   const SPOKEN = "um so I think we should uh push the launch to Thursday because the billing fixes aren't done yet and QA needs another day";
   const APPS = {
     slack: { tone: "Clean", title: "Slack · #launch", context: "<b>Priya</b> Are we still good for Wednesday?", placeholder: "Message #launch",
@@ -398,6 +676,7 @@
   const field = document.getElementById("field");
   const heard = document.getElementById("heard");
   let app = "slack", run = 0, playing = false;
+  const idle = "<span>Press and hold the key. Utter listens while you hold it.</span>";
 
   function showApp() {
     const a = APPS[app];
@@ -405,59 +684,74 @@
     document.getElementById("win-title").textContent = a.title;
     document.getElementById("win-context").innerHTML = a.context;
     field.innerHTML = `<span class="placeholder">${a.placeholder}</span>`;
-    heard.innerHTML = "<span>Press and hold the key. Utter listens while you hold it.</span>";
+    heard.innerHTML = idle;
   }
   document.querySelectorAll('input[name="app"]').forEach(r => r.addEventListener("change", () => {
-    app = r.value; run++; stop(); showApp();
+    app = r.value; run++; playing = false; hero.classList.remove("listening"); key.classList.remove("down"); showApp();
   }));
-
   const sleep = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
-  function stop() { playing = false; hero.classList.remove("listening"); key.classList.remove("down"); }
 
   async function play() {
     if (playing) return;
     playing = true;
-    const id = ++run;
-    const a = APPS[app];
+    const id = ++run, a = APPS[app];
     hero.classList.add("listening");
     field.textContent = "";
-    // You talk: the words are heard as you say them...
-    const words = SPOKEN.split(" ");
-    let said = [];
-    for (const w of words) {
+    const said = [];
+    for (const w of SPOKEN.split(" ")) {
       if (id !== run) return;
       said.push(w);
       heard.innerHTML = `<span>${said.join(" ")}</span>`;
       await sleep(w.length > 4 ? 150 : 115);
     }
-    hero.classList.remove("listening");
-    key.classList.remove("down");
+    hero.classList.remove("listening"); key.classList.remove("down");
     heard.innerHTML = `<span>Writing it as ${a.tone.toLowerCase()}…</span>`;
     await sleep(380);
-    // ...and typed into the app, phrase by phrase.
-    const parts = a.out.match(/[^.,\n]+[.,]?\n*|\n+/g) || [a.out];
-    for (const p of parts) {
+    for (const p of a.out.match(/[^.,\n]+[.,]?\n*|\n+/g) || [a.out]) {
       if (id !== run) return;
-      const s = document.createElement("span");
-      s.className = "fresh"; s.textContent = p;
       field.querySelector(".caret")?.remove();
-      field.append(s);
+      const s = document.createElement("span"); s.className = "fresh"; s.textContent = p; field.append(s);
       const c = document.createElement("span"); c.className = "caret"; field.append(c);
       await sleep(170);
     }
-    heard.innerHTML = `<span>Done. Try another app above.</span>`;
+    heard.innerHTML = "<span>Done. Try another app above.</span>";
     playing = false;
   }
-
   key.addEventListener("pointerdown", e => { e.preventDefault(); key.classList.add("down"); play(); });
   ["pointerup", "pointerleave", "pointercancel"].forEach(t => key.addEventListener(t, () => { if (!hero.classList.contains("listening")) key.classList.remove("down"); }));
   key.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); key.classList.add("down"); play(); } });
-  // The real shortcut works too, as in the app.
-  addEventListener("keydown", e => {
-    if ((e.code === "MetaRight" || e.code === "AltRight") && !e.repeat) { key.classList.add("down"); play(); }
-  });
-
+  addEventListener("keydown", e => { if ((e.code === "MetaRight" || e.code === "AltRight") && !e.repeat) { key.classList.add("down"); play(); } });
   showApp();
+
+  // ---- Ask ----
+  const ANSWERS = [
+    { q: "What did I promise Priya?", a: [
+      ["Write the PostgreSQL upgrade runbook, with a draft by Monday.", "Weekly team sync"],
+      ["Review her OKR draft before Thursday.", "1:1 with Priya"],
+      ["Send the revised quote to Dana by Friday, with Priya copied.", "Acme pricing review"] ] },
+    { q: "When is the launch?", a: [
+      ["Thursday. QA signed off on the billing fixes.", "Weekly team sync"],
+      ["The demo moved to Wednesday because Lee is out Friday.", "Weekly team sync"] ] },
+    { q: "What did Acme push back on?", a: [
+      ["The per-seat price for teams over 50 people.", "Acme pricing review"],
+      ["They want SSO in the base plan, not as an add-on.", "Acme pricing review"] ] },
+  ];
+  const answer = document.getElementById("answer");
+  function showAnswer(i) {
+    const { q, a } = ANSWERS[i];
+    answer.classList.remove("fresh"); void answer.offsetWidth; answer.classList.add("fresh");
+    answer.innerHTML = `<p class="q">${q}</p><ul>${a.map(([t, src]) => `<li>${t}<span class="src">${src}</span></li>`).join("")}</ul>`;
+  }
+  document.querySelectorAll('input[name="q"]').forEach(r => r.addEventListener("change", () => showAnswer(+r.value)));
+  showAnswer(0);
+
+  // ---- Reveal on scroll ----
+  const reveals = document.querySelectorAll(".reveal");
+  if (reduce || !("IntersectionObserver" in window)) reveals.forEach(el => el.classList.add("in"));
+  else {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+    reveals.forEach(el => io.observe(el));
+  }
 })();
 </script>
 </body>
