@@ -189,7 +189,9 @@ export component AppWindow inherits Window {
     icon: @image-url("icons/app.png");
     preferred-width: 1100px;
     preferred-height: 700px;
-    min-width: 880px;
+    // Sidebar + meeting list + a meeting needs this much, or its
+    // toolbar runs off the edge.
+    min-width: 1000px;
     min-height: 560px;
     background: Theme.bg;
     default-font-size: 14px;

@@ -16,6 +16,8 @@ mod history;
 mod markdown;
 mod meetings;
 mod models_page;
+#[cfg(target_os = "macos")]
+mod reopen;
 mod settings_page;
 
 use crate::config::{HotkeyMode, LlmProvider, OutputMode, Settings, SttProvider, WritingStyle};
@@ -343,9 +345,11 @@ impl Ctl {
     pub(crate) fn apply_theme(&self) {
         static LAST_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(u8::MAX);
         let mode = self.settings().appearance;
-        let changed = LAST_MODE.swap(mode, Ordering::Relaxed) != mode;
         let mut dark = mode == 2;
         self.app.window().with_winit_window(|w| {
+            // Only once there's a native window: the first call comes before
+            // it exists, and counting that one left the title bar light.
+            let changed = LAST_MODE.swap(mode, Ordering::Relaxed) != mode;
             if mode == 0 {
                 // Follow the system: no forced theme, then ask what it is.
                 if changed {
@@ -718,6 +722,16 @@ impl Ctl {
     /// Closing the window keeps Utter running (shortcuts keep working) when
     /// "Keep running in the background" is on. "Quit" in the tray really quits.
     fn wire_window(self: &Rc<Self>) {
+        // macOS: clicking the Dock icon brings a closed window back.
+        #[cfg(target_os = "macos")]
+        {
+            let weak = Rc::downgrade(self);
+            reopen::install(move || {
+                if let Some(c) = weak.upgrade() {
+                    c.show_window();
+                }
+            });
+        }
         let c = self.clone();
         self.app.window().on_close_requested(move || {
             if c.engine.shared.lock().live.is_some() {

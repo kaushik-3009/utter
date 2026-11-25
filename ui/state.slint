@@ -266,6 +266,8 @@ export global AppState {
     in-out property <string> engine-warning;
     in-out property <bool> engine-warning-download;
     in-out property <int> base-model; // 0 not downloaded, 1 downloading, 2 ready
+    /// Step 1 of the welcome card: which speech model, and its size.
+    in-out property <string> welcome-model: "Whisper Base, 142 MB. Runs on this computer and works offline.";
     in-out property <string> welcome-perms;
     // Set once at start: words for macOS instead of Windows.
     in property <bool> is-mac;

@@ -64,8 +64,26 @@ if [[ -f assets/Utter.icns ]]; then
   /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string Utter" "$APP/Contents/Info.plist"
 fi
 
-echo "▸ Signing (ad-hoc)…"
-codesign --force --deep --sign - "$APP"
+# macOS ties permissions (Accessibility, Microphone) to the signature. An
+# ad-hoc signature changes with every build, so they'd have to be granted
+# again each time. A signing identity keeps them: set UTTER_SIGN_IDENTITY, or
+# create a self-signed code-signing certificate named "Utter Local Signing".
+IDENTITY="${UTTER_SIGN_IDENTITY:-Utter Local Signing}"
+if security find-identity -p codesigning 2>/dev/null | grep -q "\"$IDENTITY\""; then
+  echo "▸ Signing as \"$IDENTITY\"…"
+  codesign --force --deep --sign "$IDENTITY" "$APP"
+else
+  echo "▸ Signing (ad-hoc: permissions must be granted again after each build)…"
+  codesign --force --deep --sign - "$APP"
+fi
+
+# INSTALL=1 copies it to /Applications too.
+if [[ "${INSTALL:-0}" == 1 ]]; then
+  echo "▸ Installing to /Applications…"
+  rm -rf /Applications/Utter.app
+  ditto "$APP" /Applications/Utter.app
+  APP=/Applications/Utter.app
+fi
 
 echo "✓ Done: $APP"
 echo "  Open it with:  open $APP"

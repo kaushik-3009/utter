@@ -89,81 +89,40 @@ component TranscriptLine inherits VerticalLayout {
 }
 
 /// A speaker's name; click to rename them everywhere in this meeting.
-component SpeakerChip inherits HorizontalLayout {
-    in property <string> label;
+component SpeakerChip inherits Rectangle {
     in property <string> name;
     in property <bool> me;
-    // Whether its name field is open (the page keeps one open at a time).
+    // Its name is being edited (in the row below the chips).
     in property <bool> editing;
-    callback rename(string, string);
     callback open-editor();
-    callback close-editor();
-    spacing: 6px;
-    if !root.editing: Rectangle {
-        height: 28px;
-        border-radius: 14px;
-        background: ta.has-hover ? Theme.card : transparent;
-        border-width: 1px;
-        border-color: Theme.border-soft;
-        HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
-            spacing: 6px;
-            Text {
-                text: root.name;
-                font-size: 13px;
-                color: root.me ? Theme.accent : Theme.text;
-                vertical-alignment: center;
-            }
-
-            Text {
-                text: "Rename";
-                font-size: 12px;
-                color: ta.has-hover ? Theme.accent : Theme.faint;
-                vertical-alignment: center;
-            }
+    height: 28px;
+    border-radius: 14px;
+    background: ta.has-hover || root.editing ? Theme.card : transparent;
+    border-width: 1px;
+    border-color: root.editing ? Theme.accent : Theme.border-soft;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        Text {
+            text: root.name;
+            font-size: 13px;
+            color: root.me ? Theme.accent : Theme.text;
+            vertical-alignment: center;
         }
 
-        ta := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-                root.open-editor();
-            }
+        Text {
+            text: "Rename";
+            font-size: 12px;
+            color: ta.has-hover || root.editing ? Theme.accent : Theme.faint;
+            vertical-alignment: center;
         }
     }
-    if root.editing: HorizontalLayout {
-        spacing: 8px;
-        ed := LineEdit {
-            width: 140px;
-            text: root.name;
-            placeholder-text: "Their name";
-            accepted => {
-                root.rename(root.label, self.text);
-                root.close-editor();
-            }
-            init => {
-                self.focus();
-            }
-        }
 
-        Link {
-            text: "Save";
-            font-size: 12.5px;
-            vertical-alignment: center;
-            clicked => {
-                root.rename(root.label, ed.text);
-                root.close-editor();
-            }
-        }
-
-        Link {
-            text: "Cancel";
-            font-size: 12.5px;
-            color: self.hovered ? Theme.text : Theme.muted;
-            vertical-alignment: center;
-            clicked => {
-                root.close-editor();
-            }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.open-editor();
         }
     }
 }
@@ -1235,6 +1194,8 @@ export component MeetingsPage inherits HorizontalLayout {
     property <string> notes-edit;
     // The speaker whose name is being edited, by label ("Them").
     property <string> naming-speaker;
+    // The name in the editor when it opened.
+    property <string> naming-name;
     property <bool> timestamps: true;
     property <string> ask-text;
 
@@ -1542,7 +1503,7 @@ export component MeetingsPage inherits HorizontalLayout {
                     drop-shadow-offset-y: 6px;
                     VerticalLayout {
                         padding: 6px;
-                        for item[i] in ["Rename", AppState.detail.folder != "" ? "Move to another folder…" : "Move to a folder…", "Copy all as Markdown", "Copy for Slack", "Email the notes…", "Show in folder", AppState.detail.has-recording ? "Re-transcribe" : "", "Delete…"]: Rectangle {
+                        for item[i] in ["Rename", AppState.detail.folder != "" ? "Move to another folder…" : "Move to a folder…", "Copy all as Markdown", "Copy for Slack", "Email the notes…", AppState.is-mac ? "Show in Finder" : "Show in folder", AppState.detail.has-recording ? "Re-transcribe" : "", "Delete…"]: Rectangle {
                             height: item == "" ? 0px : (i == 7 ? 38px : 30px);
                             visible: item != "";
                             border-radius: 6px;
@@ -1959,7 +1920,7 @@ export component MeetingsPage inherits HorizontalLayout {
                                 alignment: center;
                                 // The toggle's label stretches; keep it from eating the search box.
                                 horizontal-stretch: 0;
-                                width: 150px;
+                                width: 128px;
                                 Toggle {
                                     text: "Show times";
                                     checked <=> root.timestamps;
@@ -1975,32 +1936,79 @@ export component MeetingsPage inherits HorizontalLayout {
                             body: "Try Re-transcribe (under More) with a larger model, or check your microphone.";
                         }
                         // Who spoke: click a name to rename them ("Them" → "Priya").
-                        if root.tab == 2 && AppState.speakers.length > 0: HorizontalLayout {
-                            min-height: 40px;
-                            spacing: 8px;
-                            alignment: start;
+                        // Wraps, so a name being edited never pushes the page wider.
+                        if root.tab == 2 && AppState.speakers.length > 0: FlexboxLayout {
+                            flex-wrap: wrap;
+                            min-height: 34px;
+                            spacing-horizontal: 8px;
+                            spacing-vertical: 6px;
                             padding-bottom: 4px;
                             Text {
                                 text: "Speakers";
                                 font-size: 12px;
                                 color: Theme.muted;
                                 vertical-alignment: center;
-                                height: 34px;
+                                height: 28px;
                             }
 
                             for sp in AppState.speakers: SpeakerChip {
-                                label: sp.label;
                                 name: sp.name;
                                 me: sp.me;
                                 editing: root.naming-speaker == sp.label;
                                 open-editor => {
                                     root.naming-speaker = sp.label;
+                                    root.naming-name = sp.name;
                                 }
-                                close-editor => {
+                            }
+                        }
+
+                        // The name being edited gets its own line, so the chips never reflow.
+                        if root.tab == 2 && root.naming-speaker != "": HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            padding-bottom: 6px;
+                            // Escape cancels, like Cancel.
+                            FocusScope {
+                                width: 180px;
+                                height: name-ed.preferred-height;
+                                capture-key-pressed(e) => {
+                                    if e.text == Key.Escape {
+                                        root.naming-speaker = "";
+                                        return accept;
+                                    }
+                                    reject
+                                }
+                                name-ed := LineEdit {
+                                    width: parent.width;
+                                    text: root.naming-name;
+                                    placeholder-text: "Their name";
+                                    accepted => {
+                                        AppState.rename-speaker(AppState.detail.id, root.naming-speaker, self.text);
+                                        root.naming-speaker = "";
+                                    }
+                                    init => {
+                                        self.focus();
+                                    }
+                                }
+                            }
+
+                            Link {
+                                text: "Save";
+                                font-size: 12.5px;
+                                vertical-alignment: center;
+                                clicked => {
+                                    AppState.rename-speaker(AppState.detail.id, root.naming-speaker, name-ed.text);
                                     root.naming-speaker = "";
                                 }
-                                rename(label, name) => {
-                                    AppState.rename-speaker(AppState.detail.id, label, name);
+                            }
+
+                            Link {
+                                text: "Cancel";
+                                font-size: 12.5px;
+                                color: self.hovered ? Theme.text : Theme.muted;
+                                vertical-alignment: center;
+                                clicked => {
+                                    root.naming-speaker = "";
                                 }
                             }
                         }
@@ -2053,6 +2061,8 @@ export component MeetingsPage inherits HorizontalLayout {
 
             // ---- Ask ----
             if root.tab == 3 && !AppState.llm-ready: EmptyState {
+                // Takes the spare height, so the header above stays put.
+                vertical-stretch: 1;
                 title: "Ask needs an AI service";
                 body: "Add a key in Settings, or use Ollama, to ask about your meetings.";
             }

@@ -71,7 +71,7 @@ component Welcome inherits VerticalLayout {
     Step {
         n: "1";
         title: "Get the speech model";
-        body: "Whisper Base, 142 MB. Runs on this computer and works offline.";
+        body: AppState.welcome-model;
         current: AppState.base-model != 2;
         status: AppState.base-model == 2 ? "Ready" : AppState.base-model == 1 ? "Downloading" : "";
         status-color: AppState.base-model == 2 ? Theme.accent : Theme.muted;
@@ -112,7 +112,7 @@ component Welcome inherits VerticalLayout {
                 spacing: 8px;
                 alignment: start;
                 Text {
-                    text: "Try it here: click the box, then hold";
+                    text: "Try it now: hold";
                     font-size: 13px;
                     color: Theme.text;
                     vertical-alignment: center;
@@ -123,16 +123,33 @@ component Welcome inherits VerticalLayout {
                 }
 
                 Text {
-                    text: "and say a sentence.";
+                    text: "and say a sentence. Your words appear below.";
                     font-size: 13px;
                     color: Theme.text;
                     vertical-alignment: center;
                 }
             }
 
-            LineEdit {
-                placeholder-text: "“Hi team, the demo moves to Wednesday.”";
-                font-size: 15px;
+            // Shows what you said directly, so it works whether or not
+            // pasting into other apps is allowed yet. Wraps, since a
+            // dictation can have line breaks.
+            Rectangle {
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Theme.border;
+                background: Theme.card;
+                VerticalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    padding-top: 9px;
+                    padding-bottom: 9px;
+                    Text {
+                        text: AppState.has-last ? AppState.last-text : "“Hi team, the demo moves to Wednesday.”";
+                        color: AppState.has-last ? Theme.text : Theme.faint;
+                        font-size: 15px;
+                        wrap: word-wrap;
+                    }
+                }
             }
 
             if AppState.has-last: Text {

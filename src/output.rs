@@ -47,7 +47,7 @@ fn paste(text: &str, restore_clipboard: bool) -> Result<(), String> {
     };
     let result = (|| {
         enigo.key(modifier, Direction::Press)?;
-        enigo.key(Key::Unicode('v'), Direction::Click)?;
+        enigo.key(letter_key('v'), Direction::Click)?;
         enigo.key(modifier, Direction::Release)
     })();
     if let Err(e) = result {
@@ -102,7 +102,7 @@ pub fn deliver_live(
         };
         let r = (|| {
             enigo.key(modifier, Direction::Press)?;
-            enigo.key(Key::Unicode('v'), Direction::Click)?;
+            enigo.key(letter_key('v'), Direction::Click)?;
             enigo.key(modifier, Direction::Release)
         })();
         if r.is_err() {
@@ -138,6 +138,43 @@ pub fn deliver_live(
         *last = Some(std::time::Instant::now());
     }
     result.map_err(|e| format!("Couldn't put the text in ({e}). {}", permission_hint()))?;
+    Ok(again)
+}
+
+/// Deletes the last `chars` characters before the cursor (Backspace), to
+/// replace words typed early that turned out wrong. Like `deliver_live`, the
+/// shortcut's modifiers are let go first and pressed again if still held, so
+/// Backspace isn't read as ⌘⌫ (delete line).
+pub fn erase_live(
+    chars: usize,
+    held: &[Key],
+    still_held: impl Fn() -> bool,
+) -> Result<bool, String> {
+    if chars == 0 {
+        return Ok(false);
+    }
+    let mut enigo = Enigo::new(&enigo_settings(false))
+        .map_err(|e| format!("Keyboard control unavailable ({e}). {}", permission_hint()))?;
+    let was_down = release_modifiers(&mut enigo);
+    let mut result = Ok(());
+    for _ in 0..chars {
+        result = enigo.key(Key::Backspace, Direction::Click);
+        if result.is_err() {
+            break;
+        }
+    }
+    let again: Vec<Key> = held
+        .iter()
+        .copied()
+        .filter(|k| was_down.contains(k))
+        .collect();
+    let again = !again.is_empty() && still_held() && {
+        for key in &again {
+            let _ = enigo.key(*key, Direction::Press);
+        }
+        true
+    };
+    result.map_err(|e| format!("Couldn't correct the text ({e}). {}", permission_hint()))?;
     Ok(again)
 }
 
@@ -230,6 +267,20 @@ fn is_down(_: Key) -> bool {
 /// Keyboard Manager skips events whose extra info has the lowest bit set;
 /// without it, a Ctrl→Alt swap turns our Ctrl+V into Alt+V (a menu key).
 pub(crate) const EVENT_MARK: usize = 0x7574_7401;
+
+/// The key for a letter in a shortcut like Ctrl+V. On macOS it's sent as the
+/// fixed key code: looking a letter up by name asks the keyboard layout, which
+/// macOS only allows from the main thread (it aborts the app otherwise), and
+/// typing happens on a background thread.
+fn letter_key(c: char) -> Key {
+    #[cfg(target_os = "macos")]
+    match c {
+        'v' => return Key::Other(9), // kVK_ANSI_V
+        'c' => return Key::Other(8), // kVK_ANSI_C
+        _ => {}
+    }
+    Key::Unicode(c)
+}
 
 fn enigo_settings(release_keys_when_dropped: bool) -> EnigoSettings {
     EnigoSettings {
@@ -360,7 +411,7 @@ pub fn grab_selection() -> Option<String> {
         Key::Control
     };
     let _ = enigo.key(modifier, Direction::Press);
-    let _ = enigo.key(Key::Unicode('c'), Direction::Click);
+    let _ = enigo.key(letter_key('c'), Direction::Click);
     let _ = enigo.key(modifier, Direction::Release);
     std::thread::sleep(Duration::from_millis(180));
 

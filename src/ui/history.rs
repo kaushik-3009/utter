@@ -110,9 +110,14 @@ fn summary(count: usize, words: usize, secs: f32) -> String {
     )
 }
 
-/// "slack" → "Slack", "visual studio code" → "Visual Studio Code".
+/// "slack" → "Slack", "visual studio code" → "Visual Studio Code". Names
+/// that already have capitals (macOS: "TextEdit", "iTerm2") stay as they are.
 fn app_name(app: &str) -> String {
-    super::dictate::title_case(&app.to_lowercase())
+    if app.chars().any(char::is_uppercase) {
+        app.to_string()
+    } else {
+        super::dictate::title_case(app)
+    }
 }
 
 /// "2026-11-17 09:42" → ("Today", "9:42"); older days get "Friday" or

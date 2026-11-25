@@ -73,13 +73,29 @@ component ShortcutLine inherits VerticalLayout {
         }
         if root.editing: HorizontalLayout {
             spacing: 10px;
-            LineEdit {
+            // Escape cancels, like Cancel.
+            FocusScope {
                 width: 180px;
-                placeholder-text: root.shortcut.hint;
-                text <=> root.buf;
-                accepted => {
-                    AppState.apply-shortcut(root.index, root.buf);
-                    root.editing = false;
+                height: shortcut-field.preferred-height;
+                capture-key-pressed(e) => {
+                    if e.text == Key.Escape {
+                        root.editing = false;
+                        return accept;
+                    }
+                    reject
+                }
+                shortcut-field := LineEdit {
+                    width: parent.width;
+                    placeholder-text: root.shortcut.hint;
+                    text <=> root.buf;
+                    // Ready to type (and Escape works) as soon as it opens.
+                    init => {
+                        self.focus();
+                    }
+                    accepted => {
+                        AppState.apply-shortcut(root.index, root.buf);
+                        root.editing = false;
+                    }
                 }
             }
 
@@ -105,7 +121,7 @@ component ShortcutLine inherits VerticalLayout {
     }
 
     if root.editing || root.shortcut.message-kind != 0: Text {
-        text: root.editing && root.shortcut.message-kind == 0 ? (AppState.is-mac ? "Modifiers then one key, like Alt+Space or Ctrl+Shift+D. Leave it empty to turn it off." : "Modifiers then one key, like Alt+Space or Ctrl+Shift+D. Or one key to hold on its own: RightAlt, RightCtrl, CapsLock or F13–F24 (Windows). Leave it empty to turn it off.") : root.shortcut.message;
+        text: root.editing && root.shortcut.message-kind == 0 ? (AppState.is-mac ? "Modifiers then one key, like Alt+Space or Cmd+Shift+D. Or one modifier to hold on its own: RightCmd, RightOption, RightCtrl or RightShift. Leave it empty to turn it off." : "Modifiers then one key, like Alt+Space or Ctrl+Shift+D. Or one key to hold on its own: RightAlt, RightCtrl, CapsLock or F13–F24 (Windows). Leave it empty to turn it off.") : root.shortcut.message;
         font-size: 12.5px;
         color: root.shortcut.message-kind == 1 ? Theme.green : (root.shortcut.message-kind == 2 ? Theme.amber : Theme.muted);
         wrap: word-wrap;
@@ -850,7 +866,7 @@ export component SettingsPage inherits Rectangle {
                 }
 
                 Line {
-                    label: "Keep running in the tray when I close the window";
+                    label: AppState.is-mac ? "Keep running in the menu bar when I close the window" : "Keep running in the tray when I close the window";
                     Switch {
                         checked <=> Prefs.run-in-background;
                     }

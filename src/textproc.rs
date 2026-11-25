@@ -5,6 +5,16 @@ use crate::config::Snippet;
 
 /// Handles "new paragraph", "new line" and "scratch that".
 pub fn apply_voice_commands(text: &str) -> String {
+    commands(text).trim().to_string()
+}
+
+/// The same for a piece of live typing: a line break at either end stays
+/// (the piece may be just "new line"), only spaces are trimmed.
+pub fn apply_voice_commands_live(text: &str) -> String {
+    commands(text).trim_matches([' ', '\t']).to_string()
+}
+
+fn commands(text: &str) -> String {
     let mut out = text.to_string();
     out = replace_command(&out, "new paragraph", "\n\n");
     out = replace_command(&out, "new line", "\n");
@@ -83,7 +93,7 @@ fn tidy(s: &str) -> String {
         }
         out.push(ch);
     }
-    out.trim().to_string()
+    out
 }
 
 /// Lowercase letters and digits only: "My  e-mail!" → "my email".
@@ -393,6 +403,20 @@ pub fn clean_up(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_pieces_keep_their_line_breaks() {
+        assert_eq!(apply_voice_commands_live("new line,"), "\n");
+        assert_eq!(
+            apply_voice_commands_live("Wednesday, new line"),
+            "Wednesday\n"
+        );
+        assert_eq!(
+            apply_voice_commands_live("new line please send"),
+            "\nPlease send"
+        );
+        assert_eq!(apply_voice_commands("Wednesday, new line"), "Wednesday");
+    }
 
     #[test]
     fn new_line_and_paragraph() {

@@ -323,7 +323,10 @@ impl LiveRun {
 
     /// Sends a finished phrase with `speech` samples of speech in it.
     fn phrase(&mut self, phrase: Vec<f32>, speech: usize) {
-        let covered = self.gap_look && speech == self.sent_speech;
+        // A long phrase can be cut before its end (at its quietest point):
+        // then the look heard more than this phrase, and its words aren't
+        // this phrase's.
+        let covered = self.gap_look && speech == self.sent_speech && self.cutter.speech() == 0;
         self.sent = 0;
         self.sent_speech = 0;
         self.gap_look = false;
@@ -344,21 +347,56 @@ struct Typist<'a> {
     /// dictation, if it went into the same app a moment ago.
     before: Option<String>,
     typed: String,
+    /// Where the current phrase began in `typed` (in characters) and whether
+    /// a period was held back then, so a wrong early guess can be erased and
+    /// the phrase typed again. `None` when that isn't safe.
+    phrase_start: Option<(usize, bool)>,
     /// A sentence's final period, held back in case you carry on ("and...").
     held_period: bool,
     pressed_again: bool,
     /// Your clipboard, put back once the last piece is pasted.
     saved_clipboard: Option<Option<String>>,
+    /// Why typing into the app failed (e.g. no Accessibility permission on
+    /// macOS). From then on pieces are only collected, and the whole text
+    /// is copied at the end, so the dictation isn't lost.
+    blocked: Option<String>,
 }
 
 impl Typist<'_> {
     /// Types `text` after what's already there. With `hold`, its final
     /// period waits for the next piece.
+    /// Notes that a new phrase starts here.
+    fn mark_phrase_start(&mut self) {
+        self.phrase_start = Some((self.typed.chars().count(), self.held_period));
+    }
+
+    /// Erases what was typed for the current phrase (its words typed early
+    /// were wrong), so it can be typed again. Returns whether it did.
+    fn erase_phrase(&mut self) -> bool {
+        let Some((start, held)) = self.phrase_start else {
+            return false;
+        };
+        let count = self.typed.chars().count().saturating_sub(start);
+        if self.blocked.is_none() {
+            let holding = self.holding;
+            match output::erase_live(count, self.held, || holding.load(Ordering::SeqCst)) {
+                Ok(again) => self.pressed_again |= again,
+                Err(e) => {
+                    self.blocked = Some(e);
+                    return false;
+                }
+            }
+        }
+        self.typed = self.typed.chars().take(start).collect();
+        self.held_period = held;
+        true
+    }
+
     fn put(&mut self, text: &str, hold: bool) -> Result<(), String> {
-        let (text, period) = if hold {
+        let (mut text, period) = if hold {
             live::hold_period(text)
         } else {
-            (text.trim_end().to_string(), false)
+            (text.trim_end_matches([' ', '\t']).to_string(), false)
         };
         let mut piece = String::new();
         if self.held_period && !live::continues(&text) {
@@ -371,18 +409,31 @@ impl Typist<'_> {
             self.typed.clone()
         };
         context.push_str(&piece);
+        // A new line starts with a capital, also across pieces.
+        if context.ends_with('\n')
+            && let Some(first) = text.chars().next().filter(|c| c.is_lowercase())
+        {
+            text = first.to_uppercase().chain(text.chars().skip(1)).collect();
+        }
         piece.push_str(&live::join_piece(&context, &text));
-        if piece.trim().is_empty() {
+        // Spaces alone are nothing to type; a line break is.
+        if piece.trim_matches([' ', '\t']).is_empty() {
+            return Ok(());
+        }
+        if self.blocked.is_some() {
+            self.typed.push_str(&piece);
             return Ok(());
         }
         if self.paste && self.restore_clipboard && self.saved_clipboard.is_none() {
             self.saved_clipboard = Some(output::clipboard_text());
         }
         let holding = self.holding;
-        let again = output::deliver_live(&piece, self.paste, self.held, || {
+        match output::deliver_live(&piece, self.paste, self.held, || {
             holding.load(Ordering::SeqCst)
-        })?;
-        self.pressed_again |= again;
+        }) {
+            Ok(again) => self.pressed_again |= again,
+            Err(e) => self.blocked = Some(e),
+        }
         self.typed.push_str(&piece);
         Ok(())
     }
@@ -986,9 +1037,11 @@ impl Worker {
             holding: &holding,
             before: None,
             typed: String::new(),
+            phrase_start: Some((0, false)),
             held_period: false,
             pressed_again: false,
             saved_clipboard: None,
+            blocked: None,
         };
         let mut raw_all = String::new();
         let mut secs = 0.0;
@@ -1037,7 +1090,7 @@ impl Worker {
                 && !settings.llm_ready();
             // For a finished phrase: its words already typed from partial
             // looks, and the last look's text if it heard the whole phrase.
-            let (typed_words, heard) = if partial {
+            let (mut typed_words, heard) = if partial {
                 (Vec::new(), None)
             } else {
                 secs += len;
@@ -1048,6 +1101,8 @@ impl Worker {
                 (std::mem::take(&mut done), heard)
             };
             if heard.is_none() && (len < MIN_DICTATION_SECS || audio::is_silent(&samples)) {
+                // Words typed early belong to what comes next.
+                done = typed_words;
                 continue;
             }
             audio::normalize(&mut samples);
@@ -1064,9 +1119,20 @@ impl Worker {
                         self.toast(ToastKind::Error, e);
                     }
                     failed = true;
+                    done = typed_words;
                     continue;
                 }
             };
+            if !partial {
+                // Words typed early past this phrase's end are the next
+                // phrase's: keep them as typed, so they aren't typed again.
+                let (mine, next) = live::split_typed(&raw, std::mem::take(&mut typed_words));
+                typed_words = mine;
+                done = next;
+            }
+            // Later words are typed already: this phrase's last bit (its
+            // period) can't go back in before them.
+            let mut passed = !partial && !done.is_empty();
             if cancelled.load(Ordering::SeqCst) {
                 continue;
             }
@@ -1076,7 +1142,11 @@ impl Worker {
                 if live::is_noise_tag(&raw) || live::implausible(&raw, len) {
                     continue;
                 }
-                let words: Vec<String> = raw.split_whitespace().map(str::to_string).collect();
+                let words: Vec<String> = raw
+                    .split_whitespace()
+                    .filter(|w| !live::is_junk_word(w))
+                    .map(str::to_string)
+                    .collect();
                 // Words Whisper marked as cut off aren't typed yet.
                 let whole = words.len()
                     - words
@@ -1097,10 +1167,11 @@ impl Worker {
                 look_text = raw.clone();
                 look_gap = gap;
                 let agree = safe;
-                if agree <= done.len() {
+                let start = live::typed_through(&look, &done);
+                if agree <= start {
                     continue;
                 }
-                let mut new: Vec<String> = look[done.len()..agree].to_vec();
+                let mut new: Vec<String> = look[start..agree].to_vec();
                 if agree == look.len()
                     && let Some(w) = new.last_mut()
                 {
@@ -1115,7 +1186,7 @@ impl Worker {
                     text = textproc::drop_fillers(&text);
                 }
                 if settings.voice_commands {
-                    text = textproc::apply_voice_commands(&text);
+                    text = textproc::apply_voice_commands_live(&text);
                 }
                 let text = textproc::expand_snippets(&text, &settings.snippets);
                 if let Err(e) = typist.put(&text, false) {
@@ -1135,7 +1206,25 @@ impl Worker {
                 continue;
             }
 
-            // A finished phrase.
+            // A finished phrase. If the words typed early were a wrong
+            // guess ("send before" for "send the"), erase them and type the
+            // phrase again as it was finally heard.
+            // Words already typed past this phrase (the next one's) go too:
+            // the next phrase types them again from its own audio.
+            if !typed_words.is_empty()
+                && !live::typed_matches(&typed_words, &raw)
+                && typist.erase_phrase()
+            {
+                done.clear();
+                passed = false;
+                if timing {
+                    output::log_error(&format!(
+                        "timing: corrected {:?} to {raw:?}",
+                        typed_words.join(" ")
+                    ));
+                }
+                typed_words.clear();
+            }
             let (text, style) = if typed_words.is_empty() {
                 if live::is_noise_tag(&raw) {
                     continue;
@@ -1147,7 +1236,7 @@ impl Worker {
                     rest = textproc::drop_fillers(&rest);
                 }
                 if settings.voice_commands {
-                    rest = textproc::apply_voice_commands(&rest);
+                    rest = textproc::apply_voice_commands_live(&rest);
                 }
                 (
                     textproc::expand_snippets(&rest, &settings.snippets),
@@ -1158,6 +1247,7 @@ impl Worker {
                     },
                 )
             };
+            let text = if passed { String::new() } else { text };
             let t2 = Instant::now();
             // Once you've let go and nothing else is coming, this is the last
             // phrase: type its period now rather than in a second paste.
@@ -1173,6 +1263,13 @@ impl Worker {
             if let Err(e) = typist.put(&text, !last) {
                 self.toast(ToastKind::Error, e);
                 break;
+            }
+            // The next phrase starts here, unless some of its words are
+            // already typed (then it can't be cleanly erased).
+            if done.is_empty() {
+                typist.mark_phrase_start();
+            } else {
+                typist.phrase_start = None;
             }
             if timing {
                 output::log_error(&format!(
@@ -1198,8 +1295,31 @@ impl Worker {
         // The last phrase's period, held back in case you kept talking.
         if typist.held_period && !cancelled.load(Ordering::SeqCst) && !typist.typed.is_empty() {
             typist.held_period = false;
-            if output::deliver_live(".", typist.paste, &held, || false).is_ok() {
+            if typist.blocked.is_some()
+                || output::deliver_live(".", typist.paste, &held, || false).is_ok()
+            {
                 typist.typed.push('.');
+            }
+        }
+        // Couldn't type into the app: copy everything instead, and say why.
+        if let Some(e) = typist.blocked.take() {
+            typist.saved_clipboard = None;
+            if !cancelled.load(Ordering::SeqCst) && !typist.typed.trim().is_empty() {
+                self.sound(Cue::Error);
+                match output::set_clipboard(typist.typed.trim_start()) {
+                    Ok(()) => self.toast(
+                        ToastKind::Error,
+                        format!(
+                            "{e} Your words are copied: paste them with {}.",
+                            if cfg!(target_os = "macos") {
+                                "⌘V"
+                            } else {
+                                "Ctrl+V"
+                            }
+                        ),
+                    ),
+                    Err(_) => self.toast(ToastKind::Error, e),
+                }
             }
         }
         if typist.pressed_again {
@@ -1249,14 +1369,17 @@ impl Worker {
         });
     }
 
-    /// Your last dictation's text if it went into `app` in the last two
-    /// minutes (so the next one starts with a space), else nothing.
+    /// Your last dictation's text if it went into `app` in the last 20
+    /// seconds (so the next one carries on with a space), else nothing.
     fn recent_text(&self, app: Option<&str>) -> String {
         let s = self.shared.lock();
         match &s.last {
+            // Only when we know it's the same app: with no app (unknown, or
+            // Utter itself) a new dictation starts fresh, with no joining space.
             Some(last)
-                if last.app.as_deref() == app
-                    && chrono::Local::now().timestamp_millis() - last.id < 120_000 =>
+                if app.is_some()
+                    && last.app.as_deref() == app
+                    && chrono::Local::now().timestamp_millis() - last.id < 20_000 =>
             {
                 last.text.clone()
             }

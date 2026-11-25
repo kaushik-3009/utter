@@ -80,7 +80,19 @@ pub(super) fn refresh(ctl: &Ctl, settings: &Settings) {
     state.set_working_sub(sub.into());
 
     // ---- Welcome ----
-    state.set_base_model(if models::is_downloaded("ggml-base.en.bin") {
+    // Ready when the model you use is here (tiny, small…), not only Base,
+    // or when a cloud service does the listening.
+    let have_model =
+        settings.stt_provider != SttProvider::Local || models::is_downloaded(&settings.stt_model);
+    state.set_welcome_model(
+        if have_model {
+            format!("{}. Ready to go.", settings.stt_label())
+        } else {
+            "Whisper Base, 142 MB. Runs on this computer and works offline.".to_string()
+        }
+        .into(),
+    );
+    state.set_base_model(if have_model || models::is_downloaded("ggml-base.en.bin") {
         2
     } else if downloading_base {
         1

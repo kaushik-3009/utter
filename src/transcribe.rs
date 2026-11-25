@@ -402,6 +402,7 @@ pub(crate) mod local {
         let state = ctx
             .create_state()
             .map_err(|e| format!("Whisper failed to start: {e:?}"))?;
+        free_at_exit();
         Ok(Loaded {
             path: path.clone(),
             state,
@@ -433,6 +434,32 @@ pub(crate) mod local {
         // on a second of silence now rather than on your first dictation.
         let _ = transcribe(model_file, &[0.0; 16_000], "en", "");
     }
+
+    /// On macOS, quitting from the menu, with ⌘Q or a Quit event ends the
+    /// process from inside AppKit, without returning to `main`. Then ggml's
+    /// Metal backend finds a model still loaded while it shuts down and
+    /// aborts (a crash report on every Quit). Exit handlers run newest
+    /// first, so one registered after Metal started frees the model before
+    /// Metal shuts down.
+    #[cfg(target_os = "macos")]
+    fn free_at_exit() {
+        unsafe extern "C" {
+            fn atexit(callback: extern "C" fn()) -> i32;
+        }
+        extern "C" fn free() {
+            // Never wait at exit: if a transcription holds the lock, skip.
+            if let Ok(mut slot) = LOADED.try_lock() {
+                *slot = None;
+            }
+        }
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| unsafe {
+            atexit(free);
+        });
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn free_at_exit() {}
 
     /// Frees the model's memory (e.g. after switching to a cloud engine).
     pub fn unload() {

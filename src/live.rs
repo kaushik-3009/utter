@@ -148,7 +148,7 @@ impl PhraseCutter {
 /// Splits off a phrase's final period: ("Let's ship it", true). Ellipses and
 /// other endings stay as they are.
 pub fn hold_period(text: &str) -> (String, bool) {
-    let t = text.trim_end();
+    let t = text.trim_end_matches([' ', '\t']);
     match t.strip_suffix('.') {
         Some(rest) if !rest.ends_with('.') => (rest.to_string(), true),
         _ => (t.to_string(), false),
@@ -229,17 +229,7 @@ pub fn rest_after(text: &str, typed: &[String]) -> String {
     if n == 0 {
         return words.join(" ");
     }
-    let same = |i: usize, j: usize| norm(words[i]) == norm(&typed[j]);
-    let k = if words.len() >= n && (0..n).all(|i| same(i, i)) {
-        n
-    } else {
-        // The full look heard a word or two differently: line up on the last
-        // typed word, near where it should be.
-        (n.saturating_sub(2)..=n + 2)
-            .filter(|&k| k >= 1 && k <= words.len() && same(k - 1, n - 1))
-            .min_by_key(|&k| k.abs_diff(n))
-            .unwrap_or(n.min(words.len()))
-    };
+    let k = typed_through(&words, typed);
     let mut out = String::new();
     if k >= 1 {
         // The heard word's trailing punctuation that wasn't typed with it.
@@ -264,6 +254,47 @@ pub fn rest_after(text: &str, typed: &[String]) -> String {
     out
 }
 
+/// Where the words already `typed` end in a newer look at the same phrase
+/// (`words`): the index of the first word not typed yet. Usually just the
+/// count, but a later look can hear an earlier word differently, add one
+/// ("um") or drop one, so line up on the last typed word, near where it
+/// should be. Counting alone typed "to to" when a word was added.
+pub fn typed_through<S: AsRef<str>>(words: &[S], typed: &[String]) -> usize {
+    let n = typed.len();
+    if n == 0 {
+        return 0;
+    }
+    let same = |i: usize, j: usize| norm(words[i].as_ref()) == norm(&typed[j]);
+    if words.len() >= n && (0..n).all(|i| same(i, i)) {
+        return n;
+    }
+    (n.saturating_sub(2)..=n + 2)
+        .filter(|&k| k >= 1 && k <= words.len() && same(k - 1, n - 1))
+        .min_by_key(|&k| k.abs_diff(n))
+        .unwrap_or(n.min(words.len()))
+}
+
+/// Words typed early, from looks, can run past where the phrase was cut: a
+/// long phrase is cut at its quietest point, which may come early. Splits
+/// `typed` into this phrase's words (`text`) and the ones that belong to the
+/// next phrase, lining up on this phrase's last word near where it should be.
+pub fn split_typed(text: &str, mut typed: Vec<String>) -> (Vec<String>, Vec<String>) {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let r = words.len();
+    if r == 0 {
+        return (Vec::new(), typed);
+    }
+    if typed.len() <= r {
+        return (typed, Vec::new());
+    }
+    let j = (r.saturating_sub(2)..=r + 2)
+        .filter(|&j| j >= 1 && j <= typed.len() && norm(&typed[j - 1]) == norm(words[r - 1]))
+        .min_by_key(|&j| j.abs_diff(r))
+        .unwrap_or(r);
+    let next = typed.split_off(j);
+    (typed, next)
+}
+
 /// Whether a phrase carries on the previous sentence: it starts in lower
 /// case ("and then…") or with a comma.
 pub fn continues(text: &str) -> bool {
@@ -274,6 +305,23 @@ pub fn continues(text: &str) -> bool {
 }
 
 /// Whisper's placeholders for non-speech, like "[BLANK_AUDIO]" or "(music)".
+/// Whether the words typed early for a phrase are how its final
+/// transcription starts (ignoring case and punctuation). If not, they were a
+/// wrong guess and the phrase is typed again.
+pub fn typed_matches<S: AsRef<str>>(typed: &[S], text: &str) -> bool {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    typed.len() <= words.len()
+        && typed
+            .iter()
+            .zip(&words)
+            .all(|(a, b)| norm(a.as_ref()) == norm(b))
+}
+
+/// Bits Whisper sometimes hears in half a phrase, like "[3" or "[BLANK".
+pub fn is_junk_word(word: &str) -> bool {
+    word.contains(['[', ']'])
+}
+
 pub fn is_noise_tag(text: &str) -> bool {
     let t = text.trim();
     t.is_empty()
@@ -298,6 +346,58 @@ pub fn join_piece(before: &str, text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typed_matches_ignores_case_and_punctuation() {
+        let w = |s: &str| s.split_whitespace().map(str::to_string).collect::<Vec<_>>();
+        assert!(typed_matches(
+            &w("please send the"),
+            "Please send the slides."
+        ));
+        assert!(!typed_matches(
+            &w("please send before"),
+            "Please send the slides."
+        ));
+        assert!(!typed_matches(&w("one two three"), "One two."));
+        assert!(is_junk_word("[3"));
+        assert!(!is_junk_word("hello,"));
+    }
+
+    #[test]
+    fn split_typed_keeps_words_past_the_cut_for_the_next_phrase() {
+        let w = |s: &str| s.split_whitespace().map(str::to_string).collect::<Vec<_>>();
+        // Cut early (after "Hi team, um"), but looks typed further.
+        let (mine, next) = split_typed("Hi team, Umm", w("Hi team, I'm, the demo moves to"));
+        assert_eq!(mine, w("Hi team, I'm,"));
+        assert_eq!(next, w("the demo moves to"));
+        // Lines up on the last word when the counts differ a little.
+        let (mine, next) = split_typed(
+            "The demo moves to Wednesday.",
+            w("demo moves to Wednesday new line"),
+        );
+        assert_eq!(mine, w("demo moves to Wednesday"));
+        assert_eq!(next, w("new line"));
+        // Nothing typed past the phrase: nothing carried.
+        let (mine, next) = split_typed("Send it now.", w("Send it"));
+        assert_eq!((mine, next.len()), (w("Send it"), 0));
+    }
+
+    #[test]
+    fn typed_through_lines_up_on_last_typed_word() {
+        let w = |s: &str| s.split_whitespace().map(str::to_string).collect::<Vec<_>>();
+        // Same start: just the count.
+        assert_eq!(typed_through(&w("the demo moves to"), &w("the demo")), 2);
+        // A later look heard an extra word earlier on: don't type "to" twice.
+        let typed = w("Hi team, the demo to");
+        let look = w("Hi team, um, the demo moves to Wednesday");
+        assert_eq!(typed_through(&look, &typed), 7);
+        // ...or dropped one.
+        assert_eq!(
+            typed_through(&w("Hi the demo to Wednesday"), &w("Hi team the demo to")),
+            4
+        );
+        assert_eq!(typed_through(&w("anything"), &[]), 0);
+    }
 
     fn tone(secs: f32) -> Vec<f32> {
         (0..(secs * TARGET_RATE as f32) as usize)

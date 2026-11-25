@@ -27,14 +27,14 @@ impl Event {
         now >= self.start - Duration::minutes(10) && now < self.end
     }
 
-    /// "Now", "9:30", "Tomorrow 9:30", "Friday 9:30".
+    /// "Now · until 10:00", "Today 9:30", "Tomorrow 9:30", "Friday 9:30".
     pub fn when(&self, now: NaiveDateTime) -> String {
         let time = self.start.format("%H:%M").to_string();
         if now >= self.start && now < self.end {
             return format!("Now · until {}", self.end.format("%H:%M"));
         }
         match (self.start.date() - now.date()).num_days() {
-            0 => time,
+            0 => format!("Today {time}"),
             1 => format!("Tomorrow {time}"),
             _ => format!("{} {time}", self.start.format("%A")),
         }
@@ -574,5 +574,6 @@ END:VCALENDAR\r
         assert!(!e.is_current(at("2026-11-18 09:40")));
         assert_eq!(e.when(at("2026-11-18 10:30")), "Now · until 11:00");
         assert_eq!(e.when(at("2026-11-17 08:00")), "Tomorrow 10:00");
+        assert_eq!(e.when(at("2026-11-18 08:00")), "Today 10:00");
     }
 }

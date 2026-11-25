@@ -38,8 +38,13 @@ mod platform {
         parse_lsappinfo(&String::from_utf8_lossy(&info.stdout))
     }
 
+    /// Older macOS prints `"LSDisplayName"="Slack"`; newer prints
+    /// `"Slack" ASN:0x0-0x1d01d: (in front)` followed by details.
     pub fn parse_lsappinfo(out: &str) -> Option<String> {
-        let start = out.rfind("=\"")? + 2;
+        let start = match out.find("=\"") {
+            Some(i) => i + 2,
+            None => out.find('"')? + 1,
+        };
         let end = out[start..].find('"')? + start;
         Some(out[start..end].to_string())
     }
@@ -89,6 +94,12 @@ mod tests {
         assert_eq!(
             super::platform::parse_lsappinfo("\"LSDisplayName\"=\"Slack\"\n"),
             Some("Slack".to_string())
+        );
+        assert_eq!(
+            super::platform::parse_lsappinfo(
+                "\"TextEdit\" ASN:0x0-0x9e09e0: (in front) \n    bundleID=[ NULL ] \n"
+            ),
+            Some("TextEdit".to_string())
         );
     }
 }
