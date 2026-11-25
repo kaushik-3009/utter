@@ -174,7 +174,21 @@ pub fn pick_file() -> Option<String> {
     {
         win::pick_ics()
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        // The standard Open panel, through AppleScript (no extra crate). Cancel
+        // makes osascript fail, which comes back as None.
+        let out = std::process::Command::new("osascript")
+            .args([
+                "-e",
+                "POSIX path of (choose file with prompt \"Pick a calendar file (.ics)\" of type {\"ics\", \"com.apple.ical.ics\", \"public.calendar-event\"})",
+            ])
+            .output()
+            .ok()?;
+        let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        (out.status.success() && !path.is_empty()).then_some(path)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         None
     }

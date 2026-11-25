@@ -334,8 +334,11 @@ export component UtterTray inherits SystemTrayIcon {
     callback toggle-meeting();
     callback copy-last();
     callback quit();
+    // macOS: one black icon that Utter marks as a template image, so the menu
+    // bar recolours it (it follows the wallpaper, not Utter's theme).
+    in property <bool> template-icon;
 
-    icon: Palette.color-scheme == ColorScheme.light ? @image-url("icons/tray-dark.svg") : @image-url("icons/tray-light.svg");
+    icon: root.template-icon || Palette.color-scheme == ColorScheme.light ? @image-url("icons/tray-dark.svg") : @image-url("icons/tray-light.svg");
     tooltip: "Utter";
 
     clicked => {

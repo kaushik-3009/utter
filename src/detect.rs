@@ -5,6 +5,8 @@
 //! - On Windows, the privacy settings record which apps are using the
 //!   microphone right now. If Teams, Slack, Discord, Webex or a web browser
 //!   (Google Meet and friends) holds the mic, a call is very likely going on.
+//! - On macOS, Core Audio says whether some app is using the microphone. If
+//!   it isn't Utter and a call app (or a browser) is running, it's likely a call.
 
 use std::process::Command;
 
@@ -59,9 +61,104 @@ fn mic_in_use_by_call_app() -> Option<&'static str> {
     apps_using_mic(&out).into_iter().find_map(call_app)
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+fn mic_in_use_by_call_app() -> Option<&'static str> {
+    if crate::audio::utter_is_using_mic() || !mac::mic_in_use() {
+        return None;
+    }
+    let out = Command::new("ps").args(["-axco", "comm"]).output().ok()?;
+    running_call_app(&String::from_utf8_lossy(&out.stdout))
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn mic_in_use_by_call_app() -> Option<&'static str> {
     None
+}
+
+/// From `ps -axco comm` output (one process name per line), the call app most
+/// likely to be on a call: a dedicated call app first, then a browser.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn running_call_app(ps_output: &str) -> Option<&'static str> {
+    const APPS: &[(&str, &str)] = &[
+        ("MSTeams", "Teams"),
+        ("Microsoft Teams", "Teams"),
+        ("zoom.us", "Zoom"),
+        ("FaceTime", "FaceTime"),
+        ("Webex", "Webex"),
+        ("Discord", "Discord"),
+        ("Slack", "Slack"),
+        ("Google Chrome", "browser"),
+        ("Safari", "browser"),
+        ("Arc", "browser"),
+        ("firefox", "browser"),
+        ("Microsoft Edge", "browser"),
+        ("Brave Browser", "browser"),
+        ("Opera", "browser"),
+        ("Vivaldi", "browser"),
+        ("Dia", "browser"),
+    ];
+    let running: Vec<&str> = ps_output.lines().map(str::trim).collect();
+    APPS.iter()
+        .find(|(name, _)| running.contains(name))
+        .map(|(_, label)| *label)
+}
+
+/// Asks Core Audio whether any app is recording from the default microphone.
+#[cfg(target_os = "macos")]
+mod mac {
+    use std::ffi::c_void;
+
+    #[repr(C)]
+    struct Address {
+        selector: u32,
+        scope: u32,
+        element: u32,
+    }
+
+    #[link(name = "CoreAudio", kind = "framework")]
+    unsafe extern "C" {
+        fn AudioObjectGetPropertyData(
+            object: u32,
+            address: *const Address,
+            qualifier_size: u32,
+            qualifier: *const c_void,
+            size: *mut u32,
+            data: *mut c_void,
+        ) -> i32;
+    }
+
+    const SYSTEM_OBJECT: u32 = 1;
+    const GLOBAL: u32 = u32::from_be_bytes(*b"glob");
+    const DEFAULT_INPUT: u32 = u32::from_be_bytes(*b"dIn ");
+    const RUNNING_SOMEWHERE: u32 = u32::from_be_bytes(*b"gone");
+
+    fn get_u32(object: u32, selector: u32) -> Option<u32> {
+        let address = Address {
+            selector,
+            scope: GLOBAL,
+            element: 0,
+        };
+        let mut value = 0u32;
+        let mut size = std::mem::size_of::<u32>() as u32;
+        let status = unsafe {
+            AudioObjectGetPropertyData(
+                object,
+                &address,
+                0,
+                std::ptr::null(),
+                &mut size,
+                (&mut value as *mut u32).cast(),
+            )
+        };
+        (status == 0).then_some(value)
+    }
+
+    pub fn mic_in_use() -> bool {
+        get_u32(SYSTEM_OBJECT, DEFAULT_INPUT)
+            .filter(|&device| device != 0)
+            .and_then(|device| get_u32(device, RUNNING_SOMEWHERE))
+            .is_some_and(|running| running != 0)
+    }
 }
 
 /// Parses `reg query … /s /v LastUsedTimeStop` output and returns the keys
@@ -130,6 +227,14 @@ End of search: 3 match(es) found.
 ";
 
     #[test]
+    fn picks_the_call_app_over_a_browser() {
+        let ps = "launchd\nGoogle Chrome\nSlack\nTextEdit\n";
+        assert_eq!(running_call_app(ps), Some("Slack"));
+        assert_eq!(running_call_app("Safari\nFinder\n"), Some("browser"));
+        assert_eq!(running_call_app("Finder\nArchive Utility\n"), None);
+    }
+
+    #[test]
     fn finds_apps_using_the_mic() {
         let using = apps_using_mic(SAMPLE);
         assert_eq!(using.len(), 2);
@@ -148,5 +253,14 @@ End of search: 3 match(es) found.
             Some("Teams")
         );
         assert_eq!(call_app("c:#apps#notepad.exe".into()), None);
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod mac_tests {
+    #[test]
+    fn core_audio_answers() {
+        // Just checks the call goes through; the answer depends on the machine.
+        let _ = super::mac::mic_in_use();
     }
 }

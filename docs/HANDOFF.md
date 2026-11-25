@@ -1,20 +1,19 @@
 # Utter — Handoff
 
-*Last updated 2026-11-23. Read this before picking up the work on another machine or in a new Claude session.*
+*Last updated 2026-11-25. Read this before picking up the work on another machine or in a new Claude session.*
 
-## Next: the Mac port (start here)
+## The Mac port (branch `mac-port`, 2026-11-25)
 
-Everything up to commit `2905cd8` was built, tested and used on Windows (60 tests pass, Clippy clean). **None of it has been compiled on macOS.** CI is blocked by GitHub billing, so the last Mac build anyone made was v0.1.4. Expect a round of compile errors.
+Builds, tests (66 pass) and runs on macOS 27 on the 8 GB Air with Whisper on Metal. Build and install with `JOBS=1 INSTALL=1 ./scripts/bundle-macos.sh`, one build at a time.
 
-- **Build:** `cargo build --release --features metal -j 2`. The Mac has 8 GB RAM: keep `-j 2`, run one build at a time, and run it in the background. Leave out `vulkan` (Windows/Linux GPU) and `speakers` (sherpa-onnx; its prebuilt libs and DLL loading are only set up for Windows so far).
-- **Fast first check:** `cargo check --no-default-features` finds most Rust and Slint errors without building whisper.cpp.
-- **Windows-only code to gate or port:** `keyhook.rs` (one-key shortcuts such as Right Alt; macOS uses Alt+Space via `hotkey.rs`), `paint_frame` in `src/ui/mod.rs` (DWM title bar), `calendar::pick_file`, call detection in `detect.rs`, the Phonon job object, `PlaySoundW` chimes. Files with `cfg` gates already: app_context, audio, autostart, calendar, config, detect, hotkey, keyhook, output, phonon, secrets, speakers, transcribe, ui/dictate, ui/mod. Keep Windows behaviour unchanged.
-- **Run on sample data:** `UTTER_DEMO=1 ./target/release/utter` (data goes to `~/Library/Application Support/Utter-demo`, or wherever `config::data_dir` puts it on macOS). Check every page in light and dark.
-- **App bundle:** `scripts/bundle-macos.sh` makes an ad-hoc signed `dist/Utter.app`. The signature changes on every rebuild, so macOS asks for Microphone, Accessibility and Input Monitoring again each time.
-- **Permissions:** the user grants them; don't click through them. Record which ones each feature needs.
-- **Keys:** `.env` is git-ignored, so the Mac has none. Copy it over by hand or add keys in Settings (they go to the Keychain). Never print them.
-- **Then test by hand** with `docs/TESTING.md` (Mac shortcuts: ⌥ Space, ⌥⇧ Space, ⌥⇧ V).
-- **Git:** work on a `mac-port` branch; commit and push only when the user says so.
+- **Signing:** the login keychain has a self-signed "Utter Local Signing" identity; the script uses it so Accessibility and Microphone survive rebuilds. Without it the app is ad-hoc signed and permissions must be granted again after each build. If Accessibility gets stuck: `tccutil reset Accessibility app.utter`, then add /Applications/Utter.app again.
+- **Shortcut:** hold Right ⌘ (Right ⌥/Ctrl/⇧ also work alone) through a Quartz event tap in `keyhook.rs`; needs Accessibility.
+- **Typing:** paste uses fixed key codes (enigo's `Key::Unicode` calls TSM off the main thread and crashed). Live typing erases and retypes a phrase when the final transcript differs.
+- **macOS-only glue** (`src/ui/reopen.rs`, Objective-C runtime): Dock click reopens the window; the menu-bar icon is a template image.
+- **Call detection:** Zoom via `CptHost`; otherwise Core Audio says the mic is in use by another app and a call app or browser is running (`detect.rs`).
+- **Also done:** `.ics` picker (AppleScript Open panel), window position remembered, app detection for the macOS 27 `lsappinfo` format.
+- **Not tested by hand yet:** system audio in meetings (cpal's Core Audio tap; asks for "System Audio Recording" the first time), launch at login (LaunchAgent), call detection during a real call, the .ics picker.
+- **Not ported:** speaker diarization (`speakers` feature, sherpa-onnx) and Phonon are Windows-only.
 
 ## Building on Windows (verified 2026-11-17)
 

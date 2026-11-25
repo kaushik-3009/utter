@@ -125,6 +125,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
         );
     }
     slint::run_event_loop_until_quit()?;
+    ctl.remember_frame();
     let _ = ctl.overlay.hide();
     crate::phonon::stop();
     Ok(())
@@ -379,10 +380,30 @@ impl Ctl {
         }
     }
 
-    /// Sizes the window to fit the screen (minus taskbar and title bar) and
+    /// Puts the window back where it was last, if that's still on a screen.
+    /// Otherwise sizes it to fit the screen (minus taskbar and title bar) and
     /// centres it.
     fn fit_to_screen(&self) {
+        let saved = self.settings().window_frame;
         self.app.window().with_winit_window(|w| {
+            if let Some([x, y, width, height]) = saved {
+                let on_screen = w.available_monitors().any(|m| {
+                    let (p, sz) = (m.position(), m.size());
+                    let (cx, cy) = (x + width.min(200), y + 20);
+                    cx >= p.x
+                        && cx < p.x + sz.width as i32
+                        && cy >= p.y
+                        && cy < p.y + sz.height as i32
+                });
+                if on_screen && width > 0 && height > 0 {
+                    let _ = w.request_inner_size(winit::dpi::PhysicalSize::new(
+                        width as u32,
+                        height as u32,
+                    ));
+                    w.set_outer_position(winit::dpi::PhysicalPosition::new(x, y));
+                    return;
+                }
+            }
             let Some(m) = w.current_monitor().or_else(|| w.primary_monitor()) else {
                 return;
             };
@@ -396,6 +417,21 @@ impl Ctl {
             let y = origin.y as f64 + ((mh - height - 90.0 * scale) / 2.0).max(0.0);
             w.set_outer_position(winit::dpi::PhysicalPosition::new(x, y));
         });
+    }
+
+    /// Saves where the window is, so it opens there next time.
+    fn remember_frame(&self) {
+        let frame = self.app.window().with_winit_window(|w| {
+            if w.is_minimized() == Some(true) || w.is_visible() == Some(false) {
+                return None;
+            }
+            let p = w.outer_position().ok()?;
+            let sz = w.inner_size();
+            Some([p.x, p.y, sz.width as i32, sz.height as i32])
+        });
+        if let Some(Some(frame)) = frame {
+            self.update_settings(|s| s.window_frame = Some(frame));
+        }
     }
 
     fn show_window(&self) {
@@ -692,7 +728,7 @@ impl Ctl {
         state.on_open_url(|url| {
             let _ = open::that(url.as_str());
         });
-        state.set_can_pick_files(cfg!(windows));
+        state.set_can_pick_files(cfg!(any(windows, target_os = "macos")));
         // Keys read from .env, so their empty fields can say where the key is.
         state.set_env_keys(
             std::rc::Rc::new(slint::VecModel::from(
@@ -708,7 +744,27 @@ impl Ctl {
             .into(),
         );
         state.set_demo(crate::demo::on());
+        #[cfg(not(target_os = "macos"))]
         state.on_pick_calendar_file(|| crate::calendar::pick_file().unwrap_or_default().into());
+        // macOS: the Open panel runs in another process, so wait for it off the
+        // UI thread (the window keeps drawing) and fill in the path afterwards.
+        #[cfg(target_os = "macos")]
+        {
+            let weak = self.app.as_weak();
+            state.on_pick_calendar_file(move || {
+                let weak = weak.clone();
+                std::thread::spawn(move || {
+                    if let Some(path) = crate::calendar::pick_file() {
+                        let _ = weak.upgrade_in_event_loop(move |app| {
+                            let prefs = app.global::<Prefs>();
+                            prefs.set_calendar_url(path.into());
+                            prefs.invoke_changed();
+                        });
+                    }
+                });
+                "".into()
+            });
+        }
 
         dictate::wire(self);
         meetings::wire(self);
@@ -731,6 +787,14 @@ impl Ctl {
                     c.show_window();
                 }
             });
+            if let Some(tray) = &self.tray {
+                tray.set_template_icon(true);
+                // After the menu-bar item has its (now fixed) image.
+                slint::Timer::single_shot(
+                    std::time::Duration::from_millis(500),
+                    reopen::template_tray_icons,
+                );
+            }
         }
         let c = self.clone();
         self.app.window().on_close_requested(move || {
@@ -743,6 +807,7 @@ impl Ctl {
                 );
                 return CloseRequestResponse::KeepWindowShown;
             }
+            c.remember_frame();
             if c.settings().run_in_background && c.tray.is_some() {
                 return CloseRequestResponse::HideWindow;
             }
@@ -795,6 +860,7 @@ impl Ctl {
                     );
                     return;
                 }
+                c.remember_frame();
                 let _ = c.app.hide();
                 let _ = c.overlay.hide();
                 let _ = slint::quit_event_loop();

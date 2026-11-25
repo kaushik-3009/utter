@@ -9,7 +9,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{SampleFormat, SizedSample};
 use parking_lot::Mutex;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 
 /// Every speech engine wants 16 kHz mono.
@@ -69,6 +69,30 @@ fn find_device(name: Option<&str>) -> Result<cpal::Device, String> {
 // Recorder
 // ---------------------------------------------------------------------------
 
+/// How many microphone recorders Utter has open right now, so call detection
+/// can tell Utter's own use of the mic from another app's.
+static OPEN_MICS: AtomicUsize = AtomicUsize::new(0);
+
+pub fn utter_is_using_mic() -> bool {
+    OPEN_MICS.load(Ordering::Relaxed) > 0
+}
+
+/// Counts one open microphone while it lives.
+struct MicGuard;
+
+impl MicGuard {
+    fn new() -> Self {
+        OPEN_MICS.fetch_add(1, Ordering::Relaxed);
+        MicGuard
+    }
+}
+
+impl Drop for MicGuard {
+    fn drop(&mut self) {
+        OPEN_MICS.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 pub struct Recorder {
     /// Mono samples at `sample_rate`, waiting to be drained.
     buffer: Arc<Mutex<Vec<f32>>>,
@@ -76,6 +100,7 @@ pub struct Recorder {
     sample_rate: u32,
     stop_tx: crossbeam_channel::Sender<()>,
     thread: Option<JoinHandle<()>>,
+    _mic: Option<MicGuard>,
 }
 
 /// What to record.
@@ -105,6 +130,8 @@ impl Recorder {
 
         let thread_buffer = buffer.clone();
         let thread_level = level.clone();
+        // Counted from before the stream opens, so it never looks like another app.
+        let mic = matches!(source, Source::Mic(_)).then(MicGuard::new);
 
         let thread = std::thread::Builder::new()
             .name("utter-mic".into())
@@ -172,6 +199,7 @@ impl Recorder {
             sample_rate,
             stop_tx,
             thread: Some(thread),
+            _mic: mic,
         })
     }
 

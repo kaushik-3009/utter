@@ -357,6 +357,9 @@ pub struct Settings {
     pub detect_meetings: bool,
     /// Your calendar's private iCal link (see calendar.rs). Empty = none.
     pub calendar_url: String,
+    /// Where the window was last (x, y, width, height in physical pixels), so it
+    /// opens there again. None = centred on the screen.
+    pub window_frame: Option<[i32; 4]>,
 
     // Smart dictation
     /// Second shortcut: edit selected text (or ask AI) by voice.
@@ -419,6 +422,7 @@ impl Default for Settings {
             meeting_system_audio: true,
             detect_meetings: true,
             calendar_url: String::new(),
+            window_frame: None,
             command_hotkey: default_command_hotkey().to_string(),
             paste_last_hotkey: default_paste_last_hotkey().to_string(),
             app_aware: true,
