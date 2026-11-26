@@ -3,24 +3,37 @@
 <h1 align="center">Utter</h1>
 
 <p align="center"><b>Say it. We'll write it down.</b><br>
-Talk instead of type, in any app. Record meetings and get notes that build on your own.</p>
+Talk instead of typing, in any app. Record meetings and get notes that build on your own.</p>
 
 <p align="center">
   <a href="https://github.com/kaushik-3009/utter/actions/workflows/ci.yml"><img src="https://github.com/kaushik-3009/utter/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/Windows-tested-3f6b4f" alt="Windows: tested">
-  <img src="https://img.shields.io/badge/macOS-in%20progress-7d7468" alt="macOS: in progress">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3f6b4f" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/macOS-Apple%20silicon-3f6b4f" alt="macOS on Apple silicon">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b2722" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/Rust-2024-2b2722" alt="Rust 2024">
   <img src="https://img.shields.io/badge/UI-Slint%201.18-2b2722" alt="Slint 1.18">
 </p>
 
+<p align="center"><a href="https://utter-seven.vercel.app">Website</a> · <a href="https://utter-seven.vercel.app/#download">Download</a> · <a href="CONTRIBUTING.md">Contributing</a></p>
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/dictate-dark.png">
-    <img src="docs/images/dictate-light.png" alt="Utter's Dictate page: hold a key, talk, and the text lands where your cursor is" width="860">
+    <img src="docs/images/dictate-light.png" alt="Utter's Dictate page: hold a key, talk, and the text lands where your cursor is" width="820">
   </picture>
 </p>
 
-Utter is a desktop app for Windows and macOS, written in Rust with [Slint](https://slint.dev) for the interface. Think Wispr Flow and Granola in one small app that is private by default. Speech runs on your own computer (on the graphics card if you have one), and the AI services are ones you pick, with your own key. Utter has no servers of its own.
+Utter is a desktop app for Windows and macOS, written in Rust with [Slint](https://slint.dev) for the interface. It does what Wispr Flow (dictation) and Granola (meeting notes) do, in one app. Speech runs on your own computer (on the graphics card if you have one), and the AI services are ones you pick, with your own key. Utter has no servers of its own.
+
+| At a glance | |
+|---|---|
+| Download | 15 MB for Mac, 11 MB for Windows |
+| Installed | 34 MB (Mac app) |
+| Memory while idle | about 170 MB, with the Tiny Whisper model loaded |
+| CPU while idle | about 0.3% |
+| Works offline | dictation, with on-device Whisper |
+
+<sub>Measured on an 8 GB MacBook Air (Apple silicon), Utter 0.2.0, using `footprint` and `ps` after the app had loaded its model.</sub>
 
 ## What it does
 
@@ -65,12 +78,12 @@ Utter is a desktop app for Windows and macOS, written in Rust with [Slint](https
 - **On your computer, or with your own key.**
   - Speech to text on your computer:
     - **Whisper** (whisper.cpp) with GPU speed-ups (Apple Metal, Vulkan on any recent graphics card, CUDA): Tiny, Base, Small and Large v3 Turbo (full or compressed), in English-only and multilingual versions. Any other ggml Whisper model works too: paste a Hugging Face repo and file name, or a download link.
-    - **Phonon** 2 and 2.5 from Fermion Research, based on NVIDIA Parakeet (about 160 MB, very fast English; 2.5 also comes multilingual). Install Fermion once (`pip install fermion-research torch safetensors soundfile scipy zstandard`) and Utter starts its local server when you pick Phonon.
-    - Experimental: NVIDIA Nemotron streaming through sherpa-onnx, which types words as you speak (`--features streaming`; too slow on most laptop CPUs for now).
+    - **Phonon** 2 and 2.5 from Fermion Research, based on NVIDIA Parakeet (about 160 MB, very fast English; 2.5 also comes multilingual). Utter starts its local server when you pick it; Fermion is installed once.
+    - Experimental: NVIDIA Nemotron streaming through sherpa-onnx, which types words as you speak. It's a build option, and too slow on most laptop CPUs for now.
   - Speech to text in the cloud: OpenAI, Groq, OpenRouter or Hugging Face with your own key, or any OpenAI-style server you run (a Parakeet or faster-whisper server, for example).
   - AI writing: OpenRouter (a free model is the default), OpenAI, Groq or Ollama (free and local).
 - **Keys stay safe.** They're kept in Windows Credential Manager or the macOS Keychain, or read from a `.env` file. Each key is sent only to the service it belongs to.
-- **Light on your computer.** Written in Rust with a native interface. Idle with the Tiny model loaded, it uses about 170 MB of memory and next to no CPU. It's developed on an 8 GB MacBook Air.
+- **Light on your computer.** A native Rust app with no web view, developed on an 8 GB MacBook Air (numbers above).
 - **Lives in the tray / menu bar.** Close the window and your shortcuts keep working. It can also start when you log in.
 
 ## How it works
@@ -105,92 +118,6 @@ Utter is a desktop app for Windows and macOS, written in Rust with [Slint](https
 
 You can change them in Settings → Shortcuts. If another app already uses a shortcut, Utter says so and suggests one that's free.
 
-## Build and run
-
-### Windows (the tested platform)
-
-One-time setup:
-
-```powershell
-winget install Git.Git Rustlang.Rustup Kitware.CMake LLVM.LLVM
-```
-
-```powershell
-winget install Microsoft.VisualStudio.2022.BuildTools --override "--quiet --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
-```
-
-For the graphics-card speed-up, also install the [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows). Then build:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1
-```
-
-This makes `dist\Utter.exe` (about 4–5 minutes the first time).
-- It turns on Vulkan when the SDK is installed. `$env:GPU = "cuda"` uses CUDA instead, and `"none"` builds for the CPU only.
-- It includes speaker detection, unless you set `$env:SPEAKERS = "0"`.
-- `$env:NO_LOCAL = "1"` builds a cloud-only version with no Whisper, which needs nothing but Rust.
-
-### macOS
-
-```bash
-xcode-select --install
-```
-
-```bash
-brew install cmake
-```
-
-```bash
-cargo run --release --features metal
-```
-
-To make a real app bundle, run `./scripts/bundle-macos.sh`. It writes `dist/Utter.app`, and its `Info.plist` asks for the microphone and system-audio permissions:
-
-| Permission | Where | Why |
-|---|---|---|
-| Microphone | Asked on the first recording | To hear you |
-| Accessibility | System Settings → Privacy & Security → Accessibility | To paste and copy for you in other apps |
-| System audio recording | Asked on the first meeting (macOS 14.6+) | To record the other people on a call |
-
-Downloads for both platforms come from one GitHub Release per version: see [docs/RELEASING.md](docs/RELEASING.md). The landing page is in `site/` (plain HTML, no build step).
-
-### API keys
-
-Add keys in Settings → API keys, or put them in a `.env` file. Utter looks for it in the folder it runs from, next to `Utter.exe`, and one folder up.
-
-```env
-OPENROUTER_API_KEY=...
-OPENAI_API_KEY=...
-GROQ_API_KEY=...
-HF_TOKEN=...
-```
-
-`.env` is git-ignored. A key saved in Settings wins over one from `.env`.
-
-### Try it without recording anything
-
-Demo mode fills its own data folder with sample meetings, dictations, folders and a calendar. AI replies are canned there, and your real data isn't touched:
-
-```powershell
-$env:UTTER_DEMO = "1"; .\dist\Utter.exe
-```
-
-### Speaker detection models
-
-Telling voices apart needs two small models, about 32 MB, in `<data folder>\models\speakers\`:
-- `pyannote-segmentation-3.0.onnx`: the `model.onnx` from [sherpa-onnx-pyannote-segmentation-3-0](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-segmentation-models), renamed.
-- [`wespeaker_en_voxceleb_resnet34_LM.onnx`](https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx)
-
-Without them, the other side of a call stays labelled "Them".
-
-### Tests
-
-```bash
-cargo test --no-default-features
-```
-
-That runs the fast logic tests, without the C++ Whisper build. CI runs them on Windows and macOS for every push, along with `cargo fmt` and `clippy`, and tagging a version (`git tag v0.2.0`) builds downloadable apps. For testing by hand, see the checklist in [docs/TESTING.md](docs/TESTING.md).
-
 ## Where your data lives
 
 | | Windows | macOS |
@@ -207,25 +134,6 @@ That runs the fast logic tests, without the C++ Whisper build. CI runs them on W
 - **`deleted\`:** deleted meetings, which you can recover.
 - **`utter.log`:** errors, to help with debugging (capped at 1 MB).
 
-## Code tour
-
-| Where | What it does |
-|---|---|
-| `src/engine.rs` | The engine thread: dictation and voice commands, meetings (two audio tracks), notes, Q&A, downloads |
-| `src/audio.rs`, `src/live.rs` | Mic and system-audio capture, levels, 16 kHz resampling; cutting phrases at pauses for live typing |
-| `src/transcribe.rs` | Speech to text: whisper.cpp on-device, or a cloud service with your key |
-| `src/speakers.rs` | Who said what on a call (sherpa-onnx speaker diarization) |
-| `src/llm.rs`, `src/templates.rs` | Prompts for tones, voice commands, meeting notes, titles and Q&A; the notes templates |
-| `src/textproc.rs` | Spoken edits, snippets, your words, on-device clean-up |
-| `src/app_context.rs` | Which app you're dictating into, and its tone |
-| `src/hotkey.rs`, `src/keyhook.rs` | Global shortcuts, including one-key holds like Right Alt |
-| `src/output.rs` | Paste, type or copy; grab the selection; sounds and notifications |
-| `src/detect.rs`, `src/calendar.rs` | Noticing calls; your calendar from its iCal link |
-| `src/storage.rs`, `src/secrets.rs`, `src/config.rs` | History and meetings on disk; keys in the OS password store; settings |
-| `src/models.rs`, `src/player.rs`, `src/demo.rs` | Whisper model downloads; meeting playback; demo data |
-| `ui/*.slint` | The interface: `theme.slint` holds the colours (light and dark) and widgets, then one file per page |
-| `src/ui/` | The Rust side of the interface: copies engine state into the window and handles its buttons |
-
 ## Status and what's next
 
 Utter runs on Windows and on Apple silicon Macs. The Mac build is signed locally, not yet by Apple, so the first launch needs "Open Anyway". Next up:
@@ -233,3 +141,9 @@ Utter runs on Windows and on Apple silicon Macs. The Mac build is signed locally
 - **Signed installers and auto-update** (`.msi`, and a notarized `.dmg`).
 - **Exporting notes** to Notion, Google Docs or a folder of your choice.
 - **Keyboard navigation and screen-reader support** in the custom controls.
+
+Building, testing and releasing: see [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/RELEASING.md](docs/RELEASING.md).
+
+## License
+
+[MIT](LICENSE)

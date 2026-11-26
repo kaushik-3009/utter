@@ -401,7 +401,7 @@
           <div class="pill" id="pill" data-phase="idle" aria-hidden="true"><span class="dot"></span><span class="label" id="pill-label">Ready</span><span class="bars" id="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
         </div>
         <div class="demo-foot">
-          <button class="key" id="key" type="button">Hold <kbd data-key-name>Right ⌘</kbd> to talk</button>
+          <button class="key" id="key" type="button">Hold <kbd data-key-name>⌥ Space</kbd> to talk</button>
           <span class="hint" id="hint">or press it on your keyboard</span>
         </div>
       </div>
@@ -684,7 +684,7 @@
 
   // ---- Downloads, served from this site ----
   const FILES = {
-    mac: { href: "downloads/Utter-macos-arm64.dmg", label: "Download for Mac", key: "Right ⌘",
+    mac: { href: "downloads/Utter-macos-arm64.dmg", label: "Download for Mac", key: "⌥ Space",
       info: "Version 0.2.0 · Apple silicon · macOS 12 or later · 15 MB",
       first: "<b>Getting started on a Mac</b><ol><li>Open the download and drag Utter to Applications.</li><li>Open Utter. If macOS says it can't check the app, go to System Settings → Privacy &amp; Security and choose Open Anyway.</li><li>Allow the microphone, and turn Utter on under Accessibility so it can type for you.</li></ol>" },
     win: { href: "downloads/Utter-windows-x64.zip", label: "Download for Windows", key: "Right Alt",
@@ -786,7 +786,11 @@
   key.addEventListener("pointerdown", e => { e.preventDefault(); key.classList.add("down"); play(); });
   ["pointerup", "pointerleave", "pointercancel"].forEach(t => key.addEventListener(t, () => { if (!hero.classList.contains("listening")) key.classList.remove("down"); }));
   key.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); key.classList.add("down"); play(); } });
-  addEventListener("keydown", e => { if ((e.code === "MetaRight" || e.code === "AltRight") && !e.repeat) { key.classList.add("down"); play(); } });
+  // The real shortcuts: Option+Space on a Mac, Right Alt on Windows.
+  addEventListener("keydown", e => {
+    if (e.repeat || e.target.closest?.("input, textarea")) return;
+    if (e.code === "AltRight" || (e.code === "Space" && e.altKey)) { e.preventDefault(); key.classList.add("down"); play(); }
+  });
   showApp();
   // Play once by itself when the demo first comes into view.
   const desk = document.querySelector(".desk");
