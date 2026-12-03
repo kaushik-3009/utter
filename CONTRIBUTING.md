@@ -49,7 +49,7 @@ To make a real app bundle, run `./scripts/bundle-macos.sh`. It writes `dist/Utte
 | Accessibility | System Settings → Privacy & Security → Accessibility | To paste and copy for you in other apps |
 | System audio recording | Asked on the first meeting (macOS 14.6+) | To record the other people on a call |
 
-Downloads for both platforms come from one GitHub Release per version: see [docs/RELEASING.md](docs/RELEASING.md). The landing page is in `site/` (plain HTML, no build step).
+To release, run `./scripts/release.sh` on a Mac and `scripts\release-windows.ps1` on Windows. Both upload to the same GitHub Release. The landing page is in `site/` (plain HTML, no build step).
 
 ### API keys
 
@@ -86,7 +86,7 @@ Without them, the other side of a call stays labelled "Them".
 cargo test --no-default-features
 ```
 
-That runs the fast logic tests, without the C++ Whisper build. CI runs them on Windows and macOS for every push, along with `cargo fmt` and `clippy`, and tagging a version (`git tag v0.2.0`) builds downloadable apps. For testing by hand, see the checklist in [docs/TESTING.md](docs/TESTING.md).
+That runs the fast logic tests, without the C++ Whisper build.
 
 ### Other speech engines
 
@@ -99,6 +99,8 @@ That runs the fast logic tests, without the C++ Whisper build. CI runs them on W
 - **Nemotron streaming** (experimental, sherpa-onnx): build with `--features streaming` and put the model's folder in `<data folder>/streaming/`. It's too slow on most laptop CPUs for now.
 
 ## Code tour
+
+One engine thread does the work: shortcuts, the tray, the window and the call watcher send it commands through one queue. Slow jobs (transcribing, AI writing, pasting, downloads) get their own threads, so recording never stutters. The window never waits on the engine: every 50 ms it copies a snapshot of the engine's state, and rebuilds lists only when something changed.
 
 | Where | What it does |
 |---|---|

@@ -6,3 +6,6 @@
 
 # Release files served by the site; copied from dist/ before deploying
 site/downloads/
+
+# Internal notes; kept locally, not published (docs/images stays, the README uses it)
+docs/*.md

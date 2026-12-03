@@ -412,7 +412,7 @@
     <div class="container">
       <div class="head reveal">
         <h2 id="dict-h">Dictation that cleans up after you</h2>
-        <p class="lede">Most people speak about three times faster than they type. Utter drops the filler words and false starts, and adds punctuation, so the text is ready to send.</p>
+        <p class="lede">Utter drops the filler words and false starts, and adds punctuation, so the text is ready to send.</p>
       </div>
       <div class="grid2 reveal">
         <div>
@@ -538,10 +538,9 @@
             </tbody>
           </table>
           <p class="fine">Base and Small come in English-only and 99-language versions. Each one downloads with a click, and you can switch at any time.</p>
-          <h3 class="more-h">More engines on your computer</h3>
+          <h3 class="more-h">Also on your computer</h3>
           <ul class="provs">
-            <li><b>Phonon</b><span>Fermion Research's models built on NVIDIA Parakeet, about 160 MB. Very fast and accurate in English; version 2.5 also comes in a multilingual version. Install Fermion once and Utter starts it when needed.</span></li>
-            <li><b>Nemotron</b><span>NVIDIA's streaming model, run with sherpa-onnx, which types each word as you say it. Experimental: you build Utter with it turned on.</span></li>
+            <li><b>Phonon</b><span>Fermion Research's models built on NVIDIA Parakeet, about 160 MB. Very fast and accurate in English, with a multilingual version 2.5.</span></li>
           </ul>
         </div>
         <div class="engine-pane off" id="pane-cloud" aria-hidden="true">
@@ -549,7 +548,7 @@
             <div>
               <h3>Speech to text</h3>
               <ul class="provs">
-                <li><b>Groq</b><span>Whisper Large v3 Turbo. Very fast, with a generous free tier.</span></li>
+                <li><b>Groq</b><span>Whisper Large v3 Turbo. Very fast, with a free tier.</span></li>
                 <li><b>OpenAI</b><span>gpt-4o-transcribe and gpt-4o-mini-transcribe.</span></li>
                 <li><b>OpenRouter</b><span>Audio models such as Gemini 2.5 Flash.</span></li>
                 <li><b>Hugging Face</b><span>Hosted Whisper and other speech models.</span></li>
@@ -566,7 +565,6 @@
               </ul>
             </div>
           </div>
-          <p class="fine">You bring the key, and it stays in your Mac's Keychain or Windows Credential Manager.</p>
         </div>
         <div class="engine-pane off" id="pane-own" aria-hidden="true">
           <div class="cols">
@@ -595,7 +593,7 @@
       </div>
       <div class="trio reveal">
         <div><h3>Speech recognised locally</h3><p>Whisper runs on your own computer and works with the Wi-Fi off.</p></div>
-        <div><h3>Keys kept by your system</h3><p>API keys live in the Mac Keychain or Windows Credential Manager, never in a plain file.</p></div>
+        <div><h3>Keys kept by your system</h3><p>API keys you add are saved in the Mac Keychain or Windows Credential Manager.</p></div>
         <div><h3>Your files, your folder</h3><p>Dictations, recordings and notes are ordinary files you can open, back up or delete.</p></div>
       </div>
     </div>
@@ -609,7 +607,6 @@
         <ul class="facts">
           <li><b>Written in Rust</b><span>With a native Slint interface rather than a web view. A 15 MB download that sits at about 170 MB of memory and next to no CPU while it waits for you.</span></li>
           <li><b>Runs on your graphics card</b><span>whisper.cpp with Metal on a Mac, and Vulkan or CUDA on Windows.</span></li>
-          <li><b>One codebase</b><span>The Mac and Windows apps are built from the same code and released together.</span></li>
         </ul>
         <a class="link-accent gh-link" href="https://github.com/kaushik-3009/utter"><svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Source on GitHub</a>
       </div>
@@ -642,7 +639,7 @@
   <section class="band alt get" id="download" aria-labelledby="get-h">
     <div class="container">
       <h2 id="get-h" class="reveal">Talk instead of typing.</h2>
-      <p class="lede">Free for Mac and Windows. Set up in about a minute.</p>
+      <p class="lede">Free for Mac and Windows.</p>
       <div class="seg" role="radiogroup" aria-label="Your computer">
         <input type="radio" name="os" id="os-mac" value="mac" checked><label for="os-mac">Mac</label>
         <input type="radio" name="os" id="os-win" value="win"><label for="os-win">Windows</label>

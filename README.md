@@ -2,16 +2,13 @@
 
 <h1 align="center">Utter</h1>
 
-<p align="center"><b>Say it. We'll write it down.</b><br>
-Talk instead of typing, in any app. Record meetings and get notes that build on your own.</p>
+<p align="center">Talk instead of typing, in any app. Record meetings and get notes that build on your own.</p>
 
 <p align="center">
-  <a href="https://github.com/kaushik-3009/utter/actions/workflows/ci.yml"><img src="https://github.com/kaushik-3009/utter/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3f6b4f" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/macOS-Apple%20silicon-3f6b4f" alt="macOS on Apple silicon">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b2722" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/Rust-2024-2b2722" alt="Rust 2024">
-  <img src="https://img.shields.io/badge/UI-Slint%201.18-2b2722" alt="Slint 1.18">
 </p>
 
 <p align="center"><a href="https://utter-seven.vercel.app">Website</a> · <a href="https://utter-seven.vercel.app/#download">Download</a> · <a href="CONTRIBUTING.md">Contributing</a></p>
@@ -33,7 +30,7 @@ Utter is a desktop app for Windows and macOS, written in Rust with [Slint](https
 | CPU while idle | about 0.3% |
 | Works offline | dictation, with on-device Whisper |
 
-<sub>Measured on an 8 GB MacBook Air (Apple silicon), Utter 0.2.0, using `footprint` and `ps` after the app had loaded its model.</sub>
+<sub>Measured on an 8 GB MacBook Air with Utter 0.2.0.</sub>
 
 ## What it does
 
@@ -42,7 +39,7 @@ Utter is a desktop app for Windows and macOS, written in Rust with [Slint](https
 - **Type as you speak.** Each phrase is typed when you pause, so you don't wait for the end.
 - **Writes in the right tone for each app.** A tidy *Clean* tone in Slack, a proper *Email* in Outlook or Mail, a structured *AI prompt* in ChatGPT or Claude, a *Commit msg* in your editor. You can change the rule for any app. With no AI key, Utter still drops the ums and fixes capitals on your computer.
 - **Voice commands.** Select text and hold **Ctrl+Alt+Space** (⌥⇧ Space on Mac), then say *"make this friendlier"* or *"translate to Spanish"*. With nothing selected, ask it to write something: *"reply saying I'll be ten minutes late"*.
-- **Spoken edits, snippets and your words.** Say "new paragraph" or "scratch that". Say "my calendar link" to paste your link. Teach it names it gets wrong ("prio → Priya") with *Fix a word*.
+- **Spoken edits, snippets and your words.** Say "new paragraph" or "scratch that". Say "my calendar link" to paste your link. Teach it names it gets wrong ("jon → John") with *Fix a word*.
 - **History** keeps every dictation with the app and tone it was written in. You can search it, copy from it, and see the original wording.
 
 ### Meetings
@@ -78,12 +75,10 @@ Utter is a desktop app for Windows and macOS, written in Rust with [Slint](https
 - **On your computer, or with your own key.**
   - Speech to text on your computer:
     - **Whisper** (whisper.cpp) with GPU speed-ups (Apple Metal, Vulkan on any recent graphics card, CUDA): Tiny, Base, Small and Large v3 Turbo (full or compressed), in English-only and multilingual versions. Any other ggml Whisper model works too: paste a Hugging Face repo and file name, or a download link.
-    - **Phonon** 2 and 2.5 from Fermion Research, based on NVIDIA Parakeet (about 160 MB, very fast English; 2.5 also comes multilingual). Utter starts its local server when you pick it; Fermion is installed once.
-    - Experimental: NVIDIA Nemotron streaming through sherpa-onnx, which types words as you speak. It's a build option, and too slow on most laptop CPUs for now.
+    - **Phonon** 2 and 2.5 from Fermion Research, based on NVIDIA Parakeet: about 160 MB and very fast in English, with a multilingual 2.5.
   - Speech to text in the cloud: OpenAI, Groq, OpenRouter or Hugging Face with your own key, or any OpenAI-style server you run (a Parakeet or faster-whisper server, for example).
   - AI writing: OpenRouter (a free model is the default), OpenAI, Groq or Ollama (free and local).
 - **Keys stay safe.** They're kept in Windows Credential Manager or the macOS Keychain, or read from a `.env` file. Each key is sent only to the service it belongs to.
-- **Light on your computer.** A native Rust app with no web view, developed on an 8 GB MacBook Air (numbers above).
 - **Lives in the tray / menu bar.** Close the window and your shortcuts keep working. It can also start when you log in.
 
 ## How it works
@@ -94,10 +89,6 @@ Utter is a desktop app for Windows and macOS, written in Rust with [Slint](https
     <img src="docs/images/architecture-light.svg" alt="How Utter is put together: shortcuts, the tray, the window and the call watcher send commands to one engine thread, which runs a dictation pipeline and a meeting pipeline, saves to your data folder, and runs speech and AI on this computer or with your own key" width="900">
   </picture>
 </p>
-
-- **One engine thread** does the work. Shortcuts, the tray, the window and the call watcher all send it commands through one queue.
-- **Slow jobs get their own threads:** transcribing, AI writing, pasting, downloads. That way recording never stutters.
-- **The window never waits on the engine.** Every 50 ms it copies a snapshot of the engine's state, and lists are rebuilt only when something changed.
 
 **One dictation, start to finish:**
 
@@ -136,13 +127,13 @@ You can change them in Settings → Shortcuts. If another app already uses a sho
 
 ## Status and what's next
 
-Utter runs on Windows and on Apple silicon Macs. The Mac build is signed locally, not yet by Apple, so the first launch needs "Open Anyway". Next up:
+Utter runs on Windows and on Apple silicon Macs. On a Mac, the first launch needs "Open Anyway" in System Settings → Privacy & Security. Next up:
 - **Parakeet inside Utter.** Run NVIDIA's Parakeet with sherpa-onnx (which Utter already uses), so it works without Fermion or a separate server.
 - **Signed installers and auto-update** (`.msi`, and a notarized `.dmg`).
 - **Exporting notes** to Notion, Google Docs or a folder of your choice.
 - **Keyboard navigation and screen-reader support** in the custom controls.
 
-Building, testing and releasing: see [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/RELEASING.md](docs/RELEASING.md).
+To build it yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
