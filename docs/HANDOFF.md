@@ -7,7 +7,7 @@
 Builds, tests (66 pass) and runs on macOS 27 on the 8 GB Air with Whisper on Metal. Build and install with `JOBS=1 INSTALL=1 ./scripts/bundle-macos.sh`, one build at a time.
 
 - **Signing:** the login keychain has a self-signed "Utter Local Signing" identity; the script uses it so Accessibility and Microphone survive rebuilds. Without it the app is ad-hoc signed and permissions must be granted again after each build. If Accessibility gets stuck: `tccutil reset Accessibility app.utter`, then add /Applications/Utter.app again.
-- **Shortcut:** hold Right ⌘ (Right ⌥/Ctrl/⇧ also work alone) through a Quartz event tap in `keyhook.rs`; needs Accessibility.
+- **Shortcut:** ⌥ Space by default, which works before Accessibility is granted. A modifier held on its own (Right ⌘, Right ⌥/Ctrl/⇧) can be picked in Settings; it goes through a Quartz event tap in `keyhook.rs`, which needs Accessibility and a relaunch.
 - **Typing:** paste uses fixed key codes (enigo's `Key::Unicode` calls TSM off the main thread and crashed). Live typing erases and retypes a phrase when the final transcript differs.
 - **macOS-only glue** (`src/ui/reopen.rs`, Objective-C runtime): Dock click reopens the window; the menu-bar icon is a template image.
 - **Call detection:** Zoom via `CptHost`; otherwise Core Audio says the mic is in use by another app and a call app or browser is running (`detect.rs`).

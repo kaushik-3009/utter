@@ -43,11 +43,22 @@ git tag v0.2.0 && git push origin v0.2.0
 
 Check the draft on GitHub (files, notes), then press **Publish release**, or run `gh release edit v0.2.0 --draft=false`.
 
-While the repository is private, only people with access can download. The landing page (`site/`) links to `releases/latest/download/…`, which works for everyone once the repository, or a separate public "releases" repository, is public.
+While the repository is private, only people with access can download from GitHub.
+
+## 4. Update the website
+
+The landing page (`site/`) serves the downloads itself, so they work while the repository is private. Copy the new files in and redeploy:
+
+```bash
+cp dist/Utter-macos-arm64.dmg site/downloads/
+cd site && npx -y vercel@latest deploy --prod --yes
+```
+
+Put the Windows zip in `site/downloads/` too, and update the version and size lines in `FILES` in `site/index.html`. `site/downloads/` is git-ignored.
 
 ## Signing (so other Macs open it without warnings)
 
-Today the Mac app is signed with the self-signed "Utter Local Signing" identity on this Mac, or ad-hoc in CI. Other Macs have to right-click → Open the first time (the release notes say so). To remove that step:
+Today the Mac app is signed with the self-signed "Utter Local Signing" identity on this Mac, or ad-hoc in CI. Other Macs have to choose Open Anyway in System Settings → Privacy & Security the first time (the release notes and the site say so). To remove that step:
 
 1. Join the Apple Developer Program ($99/year) and create a **Developer ID Application** certificate in Xcode → Settings → Accounts.
 2. Store notarization credentials once:
