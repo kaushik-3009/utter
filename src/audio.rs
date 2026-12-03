@@ -73,6 +73,7 @@ fn find_device(name: Option<&str>) -> Result<cpal::Device, String> {
 /// can tell Utter's own use of the mic from another app's.
 static OPEN_MICS: AtomicUsize = AtomicUsize::new(0);
 
+#[cfg(target_os = "macos")]
 pub fn utter_is_using_mic() -> bool {
     OPEN_MICS.load(Ordering::Relaxed) > 0
 }
